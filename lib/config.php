@@ -205,7 +205,8 @@ final class Config
      * Resolve order-state key for a given deal STAGE_ID within a pipeline.
      *
      * Deterministic when multiple keys map to the same stage:
-     * 1) Prefer system states (state:*) over statuses (status:*), ordered by SYSTEM_STATE_KEYS.
+     * 1) Prefer system states (state:*) over statuses (status:*), ordered by SYSTEM_STATE_KEYS
+     *    (CANCELED_Y before PAYED_Y).
      * 2) Among statuses, pick the lexicographically smallest key.
      */
     public function getOrderStateForDealStage(int $categoryId, string $dealStageId): ?string

@@ -61,8 +61,8 @@ Canonical key helpers live in `Bx\OrderDealSync\OrderState`.
 bx.orderdealsync/
   install/          # CModule installer, version, steps
   lang/ru/          # Russian localization
-  lib/              # D7 classes (OrderState, Config, Logger, …)
-  lib/Event/        # Event handler stubs / sync entry points
+  lib/              # D7 classes, lowercase filenames (orderstate.php, config.php, …)
+  lib/event/        # Event handler stubs / sync entry points (handlers.php)
   admin/            # Admin pages (wrappers installed under /bitrix/admin/)
   tests/            # CLI tests (no Bitrix runtime required for Config/OrderState)
   include.php       # Module bootstrap

@@ -157,8 +157,7 @@ class bx_orderdealsync extends CModule
             $name = basename($file);
             $wrapper = $adminTarget . '/' . $name;
             if (!File::isFileExists($wrapper)) {
-                $content = "<?php\nrequire \$_SERVER['DOCUMENT_ROOT'] . '/local/modules/{$this->MODULE_ID}/admin/{$name}';\n";
-                File::putFileContents($wrapper, $content);
+                File::putFileContents($wrapper, $this->buildAdminWrapper($name));
             }
         }
 
@@ -184,5 +183,25 @@ class bx_orderdealsync extends CModule
         }
 
         return true;
+    }
+
+    /**
+     * Admin wrapper that works when DOCUMENT_ROOT is a secondary site
+     * and /bitrix is a symlink to the shared kernel.
+     */
+    private function buildAdminWrapper(string $name): string
+    {
+        $relative = '/local/modules/' . $this->MODULE_ID . '/admin/' . $name;
+
+        return <<<PHP
+<?php
+\$moduleAdmin = \$_SERVER['DOCUMENT_ROOT'] . '{$relative}';
+if (!is_file(\$moduleAdmin)) {
+    \$fallback = realpath(__DIR__ . '/../..{$relative}');
+    \$moduleAdmin = \$fallback !== false ? \$fallback : (dirname(__DIR__, 2) . '{$relative}');
+}
+require \$moduleAdmin;
+
+PHP;
     }
 }

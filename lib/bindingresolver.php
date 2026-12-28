@@ -78,6 +78,16 @@ final class BindingResolver
 
     private function isCrmBindingAvailable(): bool
     {
+        if (class_exists(\Bitrix\Main\Loader::class)) {
+            try {
+                if (!\Bitrix\Main\Loader::includeModule('crm')) {
+                    return false;
+                }
+            } catch (\Throwable) {
+                return false;
+            }
+        }
+
         return class_exists(\Bitrix\Crm\Binding\OrderEntityTable::class);
     }
 

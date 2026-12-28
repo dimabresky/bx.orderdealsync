@@ -33,12 +33,12 @@ bx.orderdealsync/
 ├── install/           # Установщик CModule, version.php
 ├── lang/ru/           # Локализация
 ├── lib/
-│   ├── OrderState.php       # Ключи статусов и системных состояний
-│   ├── Config.php           # Настройки (b_option)
-│   ├── BindingResolver.php  # Связь заказ ↔ сделка
-│   ├── Logger.php           # Файловый лог
-│   ├── SyncGuard.php        # Защита от рекурсии sync
-│   └── Event/Handlers.php   # Обработчики событий (заглушки в PR #1)
+│   ├── orderstate.php       # Ключи статусов и системных состояний
+│   ├── config.php           # Настройки (b_option)
+│   ├── bindingresolver.php  # Связь заказ ↔ сделка
+│   ├── logger.php           # Файловый лог
+│   ├── syncguard.php        # Защита от рекурсии sync
+│   └── event/handlers.php   # Обработчики событий (заглушки в PR #1)
 ├── admin/             # Админ-страницы (по мере появления)
 ├── tests/             # CLI-тесты
 ├── include.php

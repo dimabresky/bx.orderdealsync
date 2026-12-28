@@ -83,6 +83,16 @@ final class OrderStateTest
         $states = OrderState::getSystemStates();
         $this->assertTrue(isset($states[OrderState::KEY_PAYED_Y]), 'system map has PAYED_Y');
         $this->assertTrue(isset($states[OrderState::KEY_CANCELED_Y]), 'system map has CANCELED_Y');
+        $this->assertSame(
+            [OrderState::KEY_CANCELED_Y, OrderState::KEY_PAYED_Y],
+            OrderState::SYSTEM_STATE_KEYS,
+            'canceled has priority over paid'
+        );
+        $this->assertSame(
+            [OrderState::KEY_CANCELED_Y, OrderState::KEY_PAYED_Y],
+            array_keys($states),
+            'system states listed canceled then paid'
+        );
         $this->assertSame('Оплачен', OrderState::getSystemStateLabel('PAYED_Y'), 'label PAYED');
         $this->assertSame('Отменён', OrderState::getSystemStateLabel('CANCELED_Y'), 'label CANCELED');
         $this->assertNull(OrderState::getSystemStateLabel('X'), 'unknown label');

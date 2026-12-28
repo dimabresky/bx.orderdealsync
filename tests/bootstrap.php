@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Minimal PSR-4-like autoload for Bx\OrderDealSync without Bitrix runtime.
+ * Minimal autoload for Bx\OrderDealSync without Bitrix runtime.
+ *
+ * Resolves Bitrix-style lowercase paths (lib/orderstate.php, lib/event/handlers.php)
+ * and keeps a PascalCase fallback.
  */
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Bx\\OrderDealSync\\';
@@ -12,8 +15,17 @@ spl_autoload_register(static function (string $class): void {
     }
 
     $relative = str_replace('\\', '/', substr($class, strlen($prefix)));
-    $file = dirname(__DIR__) . '/lib/' . $relative . '.php';
-    if (is_file($file)) {
-        require_once $file;
+    $base = dirname(__DIR__) . '/lib/';
+    $candidates = [
+        $base . strtolower($relative) . '.php',
+        $base . $relative . '.php',
+    ];
+
+    foreach ($candidates as $file) {
+        if (is_file($file)) {
+            require_once $file;
+
+            return;
+        }
     }
 });

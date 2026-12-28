@@ -163,6 +163,17 @@ final class ConfigTest
         );
 
         $config->setPipelineMapping(2, [
+            OrderState::KEY_PAYED_Y => 'SAME',
+            OrderState::KEY_CANCELED_Y => 'SAME',
+        ]);
+
+        $this->assertSame(
+            OrderState::KEY_CANCELED_Y,
+            $config->getOrderStateForDealStage(2, 'SAME'),
+            'collision prefers CANCELED_Y over PAYED_Y'
+        );
+
+        $config->setPipelineMapping(2, [
             'status:F' => 'SAME',
             'status:D' => 'SAME',
         ]);

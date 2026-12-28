@@ -26,10 +26,14 @@ final class OrderState
     public const KEY_PAYED_Y = self::PREFIX_STATE . self::STATE_PAYED_Y;
     public const KEY_CANCELED_Y = self::PREFIX_STATE . self::STATE_CANCELED_Y;
 
-    /** @var list<string> */
+    /**
+     * Priority order when resolving collisions (canceled wins over paid).
+     *
+     * @var list<string>
+     */
     public const SYSTEM_STATE_KEYS = [
-        self::KEY_PAYED_Y,
         self::KEY_CANCELED_Y,
+        self::KEY_PAYED_Y,
     ];
 
     /** @var array<string, string> code => human label (RU fallback) */
@@ -165,8 +169,21 @@ final class OrderState
     public static function getSystemStateLabel(string $stateCode): ?string
     {
         $stateCode = strtoupper(trim($stateCode));
+        if (!isset(self::SYSTEM_STATE_LABELS[$stateCode])) {
+            return null;
+        }
 
-        return self::SYSTEM_STATE_LABELS[$stateCode] ?? null;
+        self::loadMessages();
+
+        $messageKey = 'BX_ORDERDEALSYNC_STATE_' . $stateCode;
+        if (class_exists(\Bitrix\Main\Localization\Loc::class)) {
+            $localized = \Bitrix\Main\Localization\Loc::getMessage($messageKey);
+            if (is_string($localized) && $localized !== '') {
+                return $localized;
+            }
+        }
+
+        return self::SYSTEM_STATE_LABELS[$stateCode];
     }
 
     /**
@@ -177,8 +194,15 @@ final class OrderState
     public static function getSystemStates(): array
     {
         $result = [];
-        foreach (self::SYSTEM_STATE_LABELS as $code => $label) {
-            $result[self::PREFIX_STATE . $code] = $label;
+        foreach (self::SYSTEM_STATE_KEYS as $key) {
+            $code = self::parseStateCode($key);
+            if ($code === null) {
+                continue;
+            }
+            $label = self::getSystemStateLabel($code);
+            if ($label !== null) {
+                $result[$key] = $label;
+            }
         }
 
         return $result;
@@ -192,6 +216,8 @@ final class OrderState
      */
     public static function getAvailableOrderStatuses(?string $langId = null): array
     {
+        self::includeSaleModule();
+
         if (
             !class_exists(\Bitrix\Sale\Internals\StatusTable::class)
             || !class_exists(\Bitrix\Sale\Internals\StatusLangTable::class)
@@ -266,5 +292,28 @@ final class OrderState
             self::getAvailableOrderStatuses($langId),
             self::getSystemStates()
         );
+    }
+
+    /**
+     * Load sale module when Bitrix Loader is available (unit tests run without it).
+     */
+    private static function includeSaleModule(): void
+    {
+        if (!class_exists(\Bitrix\Main\Loader::class)) {
+            return;
+        }
+
+        try {
+            \Bitrix\Main\Loader::includeModule('sale');
+        } catch (\Throwable) {
+            // Keep class_exists fallback below.
+        }
+    }
+
+    private static function loadMessages(): void
+    {
+        if (class_exists(\Bitrix\Main\Localization\Loc::class)) {
+            \Bitrix\Main\Localization\Loc::loadMessages(__FILE__);
+        }
     }
 }
