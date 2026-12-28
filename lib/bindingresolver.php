@@ -7,15 +7,45 @@ namespace Bx\OrderDealSync;
 /**
  * Resolves CRM deal ↔ sale order bindings via Bitrix\Crm\Binding\OrderEntityTable
  * (table b_crm_order_entity, OWNER_TYPE_ID = CCrmOwnerType::Deal).
+ *
+ * Optional callables allow unit tests without a Bitrix CRM runtime.
  */
 final class BindingResolver
 {
+    /** @var callable(int): (?int)|null */
+    private $dealIdByOrderId;
+
+    /** @var callable(int): list<int>|null */
+    private $orderIdsByDealId;
+
+    /**
+     * @param callable(int $orderId): (?int)|null $dealIdByOrderId
+     * @param callable(int $dealId): list<int>|null $orderIdsByDealId
+     */
+    public function __construct(
+        ?callable $dealIdByOrderId = null,
+        ?callable $orderIdsByDealId = null
+    ) {
+        $this->dealIdByOrderId = $dealIdByOrderId;
+        $this->orderIdsByDealId = $orderIdsByDealId;
+    }
+
     /**
      * Return the linked CRM deal ID for an order, or null if unbound / unavailable.
      */
     public function getDealIdByOrderId(int $orderId): ?int
     {
-        if ($orderId <= 0 || !$this->isCrmBindingAvailable()) {
+        if ($orderId <= 0) {
+            return null;
+        }
+
+        if ($this->dealIdByOrderId !== null) {
+            $dealId = ($this->dealIdByOrderId)($orderId);
+
+            return ($dealId !== null && (int)$dealId > 0) ? (int)$dealId : null;
+        }
+
+        if (!$this->isCrmBindingAvailable()) {
             return null;
         }
 
@@ -48,7 +78,28 @@ final class BindingResolver
      */
     public function getOrderIdsByDealId(int $dealId): array
     {
-        if ($dealId <= 0 || !$this->isCrmBindingAvailable()) {
+        if ($dealId <= 0) {
+            return [];
+        }
+
+        if ($this->orderIdsByDealId !== null) {
+            $ids = ($this->orderIdsByDealId)($dealId);
+            if (!is_array($ids)) {
+                return [];
+            }
+
+            $clean = [];
+            foreach ($ids as $id) {
+                $orderId = (int)$id;
+                if ($orderId > 0) {
+                    $clean[] = $orderId;
+                }
+            }
+
+            return array_values(array_unique($clean));
+        }
+
+        if (!$this->isCrmBindingAvailable()) {
             return [];
         }
 

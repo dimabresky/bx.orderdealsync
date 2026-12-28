@@ -20,6 +20,7 @@ if (class_exists(Loader::class)) {
         'Bx\\OrderDealSync\\BindingResolver' => 'lib/bindingresolver.php',
         'Bx\\OrderDealSync\\Logger' => 'lib/logger.php',
         'Bx\\OrderDealSync\\SyncGuard' => 'lib/syncguard.php',
+        'Bx\\OrderDealSync\\SyncService' => 'lib/syncservice.php',
         'Bx\\OrderDealSync\\Event\\Handlers' => 'lib/event/handlers.php',
     ]);
 }
