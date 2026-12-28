@@ -7,6 +7,7 @@ Rules and architectural approach for developing the Bitrix D7 module `bx.orderde
 - **Strictly on-premise (box) Bitrix24** editions: «Интернет-магазин + CRM», «Корпоративный портал», «Энтерпрайз».
 - PHP **8.1+** / **8.3**, Bitrix **D7** API.
 - Module ID: `bx.orderdealsync`, namespace: `Bx\OrderDealSync`.
+- Module partner: `dimabresky` (`https://github.com/dimabresky/bx.orderdealsync`).
 - Recommended install path: `/bitrix/modules/bx.orderdealsync/` (shared `/bitrix` symlink on multi-site CRM + storefront boxes). `/local/modules/bx.orderdealsync/` is also supported.
 
 Cloud / SaaS Bitrix24 is **out of scope**.
