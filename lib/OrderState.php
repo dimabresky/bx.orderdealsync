@@ -1,0 +1,270 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Bx\OrderDealSync;
+
+/**
+ * Canonical representation of order statuses and system states.
+ *
+ * Key format:
+ * - status:<CODE>  — Bitrix sale order STATUS_ID (TYPE = 'O')
+ * - state:PAYED_Y  — system flag PAYED=Y ("Оплачен")
+ * - state:CANCELED_Y — system flag CANCELED=Y ("Отменён")
+ *
+ * System states are NOT Bitrix order statuses; they are boolean flags
+ * that can be set by 1C exchange or admin UI without changing STATUS_ID.
+ */
+final class OrderState
+{
+    public const PREFIX_STATUS = 'status:';
+    public const PREFIX_STATE = 'state:';
+
+    public const STATE_PAYED_Y = 'PAYED_Y';
+    public const STATE_CANCELED_Y = 'CANCELED_Y';
+
+    public const KEY_PAYED_Y = self::PREFIX_STATE . self::STATE_PAYED_Y;
+    public const KEY_CANCELED_Y = self::PREFIX_STATE . self::STATE_CANCELED_Y;
+
+    /** @var list<string> */
+    public const SYSTEM_STATE_KEYS = [
+        self::KEY_PAYED_Y,
+        self::KEY_CANCELED_Y,
+    ];
+
+    /** @var array<string, string> code => human label (RU fallback) */
+    private const SYSTEM_STATE_LABELS = [
+        self::STATE_PAYED_Y => 'Оплачен',
+        self::STATE_CANCELED_Y => 'Отменён',
+    ];
+
+    /**
+     * Build a status key from a STATUS_ID code.
+     */
+    public static function statusKey(string $statusId): string
+    {
+        return self::PREFIX_STATUS . strtoupper(trim($statusId));
+    }
+
+    /**
+     * Build a system-state key from a state code (e.g. PAYED_Y).
+     */
+    public static function stateKey(string $stateCode): string
+    {
+        return self::PREFIX_STATE . strtoupper(trim($stateCode));
+    }
+
+    /**
+     * Whether the key is a valid order-state key (status:* or known state:*).
+     */
+    public static function isValidKey(string $key): bool
+    {
+        $key = trim($key);
+        if ($key === '') {
+            return false;
+        }
+
+        if (str_starts_with($key, self::PREFIX_STATUS)) {
+            $code = substr($key, strlen(self::PREFIX_STATUS));
+
+            return $code !== '' && (bool)preg_match('/^[A-Za-z0-9_]+$/', $code);
+        }
+
+        if (str_starts_with($key, self::PREFIX_STATE)) {
+            $code = substr($key, strlen(self::PREFIX_STATE));
+
+            return isset(self::SYSTEM_STATE_LABELS[$code]);
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the key refers to a Bitrix order STATUS_ID.
+     */
+    public static function isStatusKey(string $key): bool
+    {
+        return str_starts_with(trim($key), self::PREFIX_STATUS) && self::isValidKey($key);
+    }
+
+    /**
+     * Whether the key refers to a system state (PAYED_Y / CANCELED_Y).
+     */
+    public static function isSystemStateKey(string $key): bool
+    {
+        return str_starts_with(trim($key), self::PREFIX_STATE) && self::isValidKey($key);
+    }
+
+    /**
+     * Extract STATUS_ID from a status:* key, or null if not a status key.
+     */
+    public static function parseStatusId(string $key): ?string
+    {
+        $key = trim($key);
+        if (!self::isStatusKey($key)) {
+            return null;
+        }
+
+        return strtoupper(substr($key, strlen(self::PREFIX_STATUS)));
+    }
+
+    /**
+     * Extract system state code from a state:* key, or null.
+     */
+    public static function parseStateCode(string $key): ?string
+    {
+        $key = trim($key);
+        if (!self::isSystemStateKey($key)) {
+            return null;
+        }
+
+        return substr($key, strlen(self::PREFIX_STATE));
+    }
+
+    /**
+     * Normalize an arbitrary key: trim, validate, uppercase codes.
+     * Returns null if the key is invalid.
+     */
+    public static function normalizeKey(string $key): ?string
+    {
+        $key = trim($key);
+        if ($key === '') {
+            return null;
+        }
+
+        if (str_starts_with($key, self::PREFIX_STATUS)) {
+            $code = strtoupper(substr($key, strlen(self::PREFIX_STATUS)));
+            $normalized = self::PREFIX_STATUS . $code;
+
+            return self::isValidKey($normalized) ? $normalized : null;
+        }
+
+        if (str_starts_with($key, self::PREFIX_STATE)) {
+            $code = strtoupper(substr($key, strlen(self::PREFIX_STATE)));
+            $normalized = self::PREFIX_STATE . $code;
+
+            return self::isValidKey($normalized) ? $normalized : null;
+        }
+
+        // Bare STATUS_ID code → status:<CODE>
+        if ((bool)preg_match('/^[A-Za-z0-9_]+$/', $key)) {
+            $upper = strtoupper($key);
+            if (isset(self::SYSTEM_STATE_LABELS[$upper])) {
+                return self::PREFIX_STATE . $upper;
+            }
+
+            return self::statusKey($upper);
+        }
+
+        return null;
+    }
+
+    /**
+     * Human-readable label for a system state code.
+     */
+    public static function getSystemStateLabel(string $stateCode): ?string
+    {
+        $stateCode = strtoupper(trim($stateCode));
+
+        return self::SYSTEM_STATE_LABELS[$stateCode] ?? null;
+    }
+
+    /**
+     * All known system-state entries as [key => label].
+     *
+     * @return array<string, string>
+     */
+    public static function getSystemStates(): array
+    {
+        $result = [];
+        foreach (self::SYSTEM_STATE_LABELS as $code => $label) {
+            $result[self::PREFIX_STATE . $code] = $label;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Fetch available order statuses (TYPE = 'O') from Bitrix.
+     * Returns [statusKey => name]. Graceful empty array when Bitrix ORM is unavailable.
+     *
+     * @return array<string, string>
+     */
+    public static function getAvailableOrderStatuses(?string $langId = null): array
+    {
+        if (
+            !class_exists(\Bitrix\Sale\Internals\StatusTable::class)
+            || !class_exists(\Bitrix\Sale\Internals\StatusLangTable::class)
+        ) {
+            return [];
+        }
+
+        $langId = $langId ?? (defined('LANGUAGE_ID') ? (string)LANGUAGE_ID : 'ru');
+        $result = [];
+
+        try {
+            $statusRows = \Bitrix\Sale\Internals\StatusTable::getList([
+                'select' => ['ID'],
+                'filter' => ['=TYPE' => 'O'],
+                'order' => ['SORT' => 'ASC', 'ID' => 'ASC'],
+            ]);
+
+            $ids = [];
+            while ($row = $statusRows->fetch()) {
+                $ids[] = (string)$row['ID'];
+            }
+
+            if ($ids === []) {
+                return [];
+            }
+
+            $names = [];
+            $langRows = \Bitrix\Sale\Internals\StatusLangTable::getList([
+                'select' => ['STATUS_ID', 'NAME', 'LID'],
+                'filter' => [
+                    '@STATUS_ID' => $ids,
+                    '=LID' => $langId,
+                ],
+            ]);
+            while ($row = $langRows->fetch()) {
+                $names[(string)$row['STATUS_ID']] = (string)$row['NAME'];
+            }
+
+            // Fallback to any language if preferred LID missing
+            if (count($names) < count($ids)) {
+                $missing = array_diff($ids, array_keys($names));
+                $fallback = \Bitrix\Sale\Internals\StatusLangTable::getList([
+                    'select' => ['STATUS_ID', 'NAME'],
+                    'filter' => ['@STATUS_ID' => array_values($missing)],
+                ]);
+                while ($row = $fallback->fetch()) {
+                    $sid = (string)$row['STATUS_ID'];
+                    if (!isset($names[$sid])) {
+                        $names[$sid] = (string)$row['NAME'];
+                    }
+                }
+            }
+
+            foreach ($ids as $id) {
+                $result[self::statusKey($id)] = $names[$id] ?? $id;
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Combined map of all mappable order-state keys: statuses + system states.
+     *
+     * @return array<string, string> key => label
+     */
+    public static function getAllMappableStates(?string $langId = null): array
+    {
+        return array_merge(
+            self::getAvailableOrderStatuses($langId),
+            self::getSystemStates()
+        );
+    }
+}
