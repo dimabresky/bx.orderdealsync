@@ -56,7 +56,10 @@ Canonical key helpers live in `Bx\OrderDealSync\OrderState`.
 
 ### Logging
 
-- `Bx\OrderDealSync\Logger` writes timestamped file entries **only** when `logging_enabled` is on.
+- `Bx\OrderDealSync\Logger` writes file entries **only** when `logging_enabled` is on.
+- Default directory: `<DOCUMENT_ROOT>/upload/bx.orderdealsync/` (CLI / missing docroot falls back to `<sys_temp_dir>/bx.orderdealsync/`).
+- Default filename is daily: `bx.orderdealsync-YYYY-MM-DD.log`.
+- On first write the logger creates a deny-all `.htaccess` in the log directory if missing (never overwrites an existing one).
 
 ### Bindings
 

@@ -6,16 +6,43 @@ namespace Bx\OrderDealSync;
 
 /**
  * Lightweight file logger. Writes timestamped entries only when logging is enabled.
+ *
+ * Default directory: `<DOCUMENT_ROOT>/upload/bx.orderdealsync/`
+ * (falls back to `<sys_temp_dir>/bx.orderdealsync/` when DOCUMENT_ROOT is unavailable).
+ * Default filename: `bx.orderdealsync-YYYY-MM-DD.log`.
+ * Ensures a deny-all `.htaccess` exists in the log directory (created once, never overwritten).
  */
 final class Logger
 {
+    private const HTACCESS_CONTENT = <<<'HTACCESS'
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
+HTACCESS;
+
     private Config $config;
     private string $logFile;
+    private string $logDirectory;
 
-    public function __construct(?Config $config = null, ?string $logFile = null)
+    /** @var callable(): \DateTimeInterface */
+    private $clock;
+
+    /**
+     * @param callable(): \DateTimeInterface|null $clock Injectable clock for deterministic filenames in tests.
+     */
+    public function __construct(?Config $config = null, ?string $logFile = null, ?callable $clock = null)
     {
         $this->config = $config ?? new Config();
+        $this->clock = $clock ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now');
+        $this->logDirectory = $this->defaultLogDirectory();
         $this->logFile = $logFile ?? $this->defaultLogPath();
+        if ($logFile !== null) {
+            $this->logDirectory = dirname($this->logFile);
+        }
     }
 
     public function info(string $message, array $context = []): void
@@ -39,11 +66,19 @@ final class Logger
     }
 
     /**
-     * Absolute path to the current log file (useful for tests).
+     * Absolute path to the current log file (useful for admin UI and tests).
      */
     public function getLogFile(): string
     {
         return $this->logFile;
+    }
+
+    /**
+     * Absolute path to the log directory.
+     */
+    public function getLogDirectory(): string
+    {
+        return $this->logDirectory;
     }
 
     private function write(string $level, string $message, array $context): void
@@ -56,6 +91,8 @@ final class Logger
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
+
+        $this->ensureHtaccess($dir);
 
         $timestamp = date('Y-m-d H:i:s');
         $line = sprintf('[%s] %s: %s', $timestamp, $level, $message);
@@ -72,13 +109,38 @@ final class Logger
         @file_put_contents($this->logFile, $line, FILE_APPEND | LOCK_EX);
     }
 
-    private function defaultLogPath(): string
+    /**
+     * Create deny-all `.htaccess` once; never overwrite an existing file.
+     */
+    private function ensureHtaccess(string $dir): void
     {
-        $docRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
-        if ($docRoot !== '' && is_dir($docRoot)) {
-            return rtrim($docRoot, '/') . '/local/logs/bx.orderdealsync.log';
+        if ($dir === '' || !is_dir($dir)) {
+            return;
         }
 
-        return sys_get_temp_dir() . '/bx.orderdealsync.log';
+        $htaccess = rtrim($dir, '/\\') . '/.htaccess';
+        if (is_file($htaccess)) {
+            return;
+        }
+
+        @file_put_contents($htaccess, self::HTACCESS_CONTENT . "\n");
+    }
+
+    private function defaultLogPath(): string
+    {
+        $date = ($this->clock)();
+        $filename = 'bx.orderdealsync-' . $date->format('Y-m-d') . '.log';
+
+        return rtrim($this->logDirectory, '/\\') . '/' . $filename;
+    }
+
+    private function defaultLogDirectory(): string
+    {
+        $docRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
+        if (is_string($docRoot) && $docRoot !== '' && is_dir($docRoot)) {
+            return rtrim($docRoot, '/\\') . '/upload/bx.orderdealsync';
+        }
+
+        return rtrim(sys_get_temp_dir(), '/\\') . '/bx.orderdealsync';
     }
 }
