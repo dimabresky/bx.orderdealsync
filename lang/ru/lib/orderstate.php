@@ -1,0 +1,6 @@
+<?php
+
+$MESS['BX_ORDERDEALSYNC_STATE_PAYED_Y'] = 'Оплачен';
+$MESS['BX_ORDERDEALSYNC_STATE_CANCELED_Y'] = 'Отменён';
+$MESS['BX_ORDERDEALSYNC_STATE_STATUS'] = 'Статус заказа';
+$MESS['BX_ORDERDEALSYNC_STATE_SYSTEM'] = 'Системное состояние';
