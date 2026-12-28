@@ -34,9 +34,12 @@ One **compact mapping table per deal pipeline** (`CATEGORY_ID`, default `0`):
 | Rows (order side) | Value (deal side) |
 | --- | --- |
 | Order statuses (`STATUS_ID`, Bitrix TYPE=`O`) as keys `status:<CODE>` | Deal `STAGE_ID` |
+| Delivery/shipment statuses (`STATUS_ID`, Bitrix TYPE=`D`) as keys `delivery_status:<CODE>` | Deal `STAGE_ID` |
 | System states `PAYED=Y` (`state:PAYED_Y`), `CANCELED=Y` (`state:CANCELED_Y`) | Deal `STAGE_ID` |
 
-System states are **not** Bitrix order statuses. They are boolean flags that 1C exchange or the admin UI can set **without** changing `STATUS_ID`. Mapping works **bidirectionally** (order → deal and deal → order).
+System states are **not** Bitrix order statuses. They are boolean flags that 1C exchange or the admin UI can set **without** changing `STATUS_ID`. Delivery status codes can overlap with order status codes, so they use a distinct `delivery_status:` prefix. Mapping works **bidirectionally** (order → deal and deal → order).
+
+When several order-side signals change together, priority is: `state:CANCELED_Y` → `state:PAYED_Y` → `delivery_status:<CODE>` → `status:<CODE>`.
 
 Canonical key helpers live in `Bx\OrderDealSync\OrderState`.
 

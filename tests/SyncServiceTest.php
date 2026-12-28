@@ -32,7 +32,16 @@ final class SyncServiceTest
     /** @var array<int, array{STAGE_ID: string, CATEGORY_ID: int}> */
     private array $deals = [];
 
-    /** @var array<int, array{STATUS_ID: string, PAYED: string, CANCELED: string, payments?: list<array{paid?: bool}>}> */
+    /**
+     * @var array<int, array{
+     *     STATUS_ID: string,
+     *     PAYED: string,
+     *     CANCELED: string,
+     *     shipment_status?: string|null,
+     *     has_non_system_shipment?: bool,
+     *     payments?: list<array{paid?: bool}>
+     * }>
+     */
     private array $orders = [];
 
     /** @var list<array{dealId: int, stageId: string}> */
@@ -58,6 +67,12 @@ final class SyncServiceTest
         $this->testOrderToDealCanceledWithoutStatus();
         $this->testOrderToDealPriorityCanceledOverPayedOverStatus();
         $this->testOrderToDealFallbackWhenHigherPriorityUnmapped();
+        $this->testOrderToDealDeliveryStatusChange();
+        $this->testOrderToDealPriorityDeliveryOverOrderStatus();
+        $this->testOrderToDealPriorityCanceledOverDelivery();
+        $this->testShipmentToDealStatusChange();
+        $this->testShipmentToDealIgnoresSystemShipment();
+        $this->testShipmentToDealNoOpWhenUnchanged();
         $this->testOrderToDealNoOpWhenAlreadyOnTargetStage();
         $this->testOrderToDealNoOpWhenOldValuesUnchanged();
         $this->testOrderToDealDisabledFlags();
@@ -67,6 +82,9 @@ final class SyncServiceTest
         $this->testDealToOrderStageToStatus();
         $this->testDealToOrderStageToPayed();
         $this->testDealToOrderStageToCanceled();
+        $this->testDealToOrderStageToDeliveryStatus();
+        $this->testDealToOrderDeliveryMissingShipmentSkips();
+        $this->testDealToOrderDeliveryNoOpWhenAlreadyMatches();
         $this->testDealToOrderMultipleLinkedOrders();
         $this->testDealToOrderNoOpWhenAlreadyInTargetState();
         $this->testDealToOrderUnchangedStageSkips();
@@ -206,6 +224,112 @@ final class SyncServiceTest
 
         $this->assertSame(1, count($this->dealUpdates), 'status fallback updates deal');
         $this->assertSame('EXECUTING', $this->dealUpdates[0]['stageId'] ?? null, 'falls back to STATUS when system states unmapped');
+    }
+
+    private function testOrderToDealDeliveryStatusChange(): void
+    {
+        $service = $this->makeService([
+            'status:N' => 'NEW',
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->deals[55] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[55] = 55;
+
+        $order = $this->fakeOrder(55, ['STATUS_ID' => 'N', 'PAYED' => 'N', 'CANCELED' => 'N']);
+        $service->syncOrderToDeal($order, ['_delivery_status_changed' => 'DF']);
+
+        $this->assertSame(1, count($this->dealUpdates), 'delivery status change updates deal');
+        $this->assertSame('SHIPPING', $this->dealUpdates[0]['stageId'] ?? null, 'delivery DF → SHIPPING');
+    }
+
+    private function testOrderToDealPriorityDeliveryOverOrderStatus(): void
+    {
+        $service = $this->makeService([
+            'status:P' => 'EXECUTING',
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->deals[56] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[56] = 56;
+
+        $order = $this->fakeOrder(56, ['STATUS_ID' => 'P', 'PAYED' => 'N', 'CANCELED' => 'N']);
+        $service->syncOrderToDeal($order, [
+            'STATUS_ID' => 'N',
+            '_delivery_status_changed' => 'DF',
+        ]);
+
+        $this->assertSame(1, count($this->dealUpdates), 'priority picks one stage');
+        $this->assertSame('SHIPPING', $this->dealUpdates[0]['stageId'] ?? null, 'delivery wins over order status');
+    }
+
+    private function testOrderToDealPriorityCanceledOverDelivery(): void
+    {
+        $service = $this->makeService([
+            'delivery_status:DF' => 'SHIPPING',
+            'state:CANCELED_Y' => 'LOSE',
+        ]);
+
+        $this->deals[57] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[57] = 57;
+
+        $order = $this->fakeOrder(57, ['STATUS_ID' => 'N', 'PAYED' => 'N', 'CANCELED' => 'Y']);
+        $service->syncOrderToDeal($order, [
+            'CANCELED' => 'N',
+            '_delivery_status_changed' => 'DF',
+        ]);
+
+        $this->assertSame(1, count($this->dealUpdates), 'canceled + delivery → one update');
+        $this->assertSame('LOSE', $this->dealUpdates[0]['stageId'] ?? null, 'CANCELED wins over delivery');
+    }
+
+    private function testShipmentToDealStatusChange(): void
+    {
+        $service = $this->makeService([
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->deals[58] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[58] = 58;
+
+        $order = $this->fakeOrder(58, ['STATUS_ID' => 'N', 'PAYED' => 'N', 'CANCELED' => 'N']);
+        $shipment = $this->fakeShipment('DF', false, $order);
+        $service->syncShipmentToDeal($shipment, ['STATUS_ID' => 'DN']);
+
+        $this->assertSame(1, count($this->dealUpdates), 'shipment STATUS_ID change updates deal');
+        $this->assertSame('SHIPPING', $this->dealUpdates[0]['stageId'] ?? null, 'shipment DF → SHIPPING');
+    }
+
+    private function testShipmentToDealIgnoresSystemShipment(): void
+    {
+        $service = $this->makeService([
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->deals[59] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[59] = 59;
+
+        $order = $this->fakeOrder(59, ['STATUS_ID' => 'N', 'PAYED' => 'N', 'CANCELED' => 'N']);
+        $shipment = $this->fakeShipment('DF', true, $order);
+        $service->syncShipmentToDeal($shipment, ['STATUS_ID' => 'DN']);
+
+        $this->assertSame(0, count($this->dealUpdates), 'system shipment ignored');
+    }
+
+    private function testShipmentToDealNoOpWhenUnchanged(): void
+    {
+        $service = $this->makeService([
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->deals[591] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[591] = 591;
+
+        $order = $this->fakeOrder(591, ['STATUS_ID' => 'N', 'PAYED' => 'N', 'CANCELED' => 'N']);
+        $shipment = $this->fakeShipment('DF', false, $order);
+        $service->syncShipmentToDeal($shipment, ['STATUS_ID' => 'DF']);
+
+        $this->assertSame(0, count($this->dealUpdates), 'unchanged shipment STATUS_ID skips');
     }
 
     private function testOrderToDealNoOpWhenAlreadyOnTargetStage(): void
@@ -362,6 +486,77 @@ final class SyncServiceTest
         $this->assertSame(1, count($this->orderUpdates), 'stage→CANCELED_Y updates order');
         $this->assertSame(OrderState::KEY_CANCELED_Y, $this->orderUpdates[0]['stateKey'] ?? null, 'maps to state:CANCELED_Y');
         $this->assertSame('Y', $this->orders[13]['CANCELED'], 'order marked canceled');
+    }
+
+    private function testDealToOrderStageToDeliveryStatus(): void
+    {
+        $service = $this->makeService([
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->dealToOrders[125] = [125];
+        $this->orders[125] = [
+            'STATUS_ID' => 'N',
+            'PAYED' => 'N',
+            'CANCELED' => 'N',
+            'shipment_status' => 'DN',
+            'has_non_system_shipment' => true,
+        ];
+
+        $service->syncDealToOrder(125, ['STAGE_ID' => 'SHIPPING'], 'NEW', 0);
+
+        $this->assertSame(1, count($this->orderUpdates), 'stage→delivery updates order');
+        $this->assertSame(
+            OrderState::deliveryStatusKey('DF'),
+            $this->orderUpdates[0]['stateKey'] ?? null,
+            'maps to delivery_status:DF'
+        );
+        $this->assertSame('DF', $this->orders[125]['shipment_status'] ?? null, 'shipment status updated');
+    }
+
+    private function testDealToOrderDeliveryMissingShipmentSkips(): void
+    {
+        $service = $this->makeService(
+            ['delivery_status:DF' => 'SHIPPING'],
+            logging: true
+        );
+
+        $this->dealToOrders[126] = [126];
+        $this->orders[126] = [
+            'STATUS_ID' => 'N',
+            'PAYED' => 'N',
+            'CANCELED' => 'N',
+            'shipment_status' => null,
+            'has_non_system_shipment' => false,
+        ];
+
+        $service->syncDealToOrder(126, ['STAGE_ID' => 'SHIPPING'], 'NEW', 0);
+
+        $this->assertSame(0, count($this->orderUpdates), 'missing shipment skips update');
+        $log = (string)@file_get_contents($this->logFile);
+        $this->assertTrue(
+            str_contains($log, 'no non-system shipment to update'),
+            'logs missing non-system shipment'
+        );
+    }
+
+    private function testDealToOrderDeliveryNoOpWhenAlreadyMatches(): void
+    {
+        $service = $this->makeService([
+            'delivery_status:DF' => 'SHIPPING',
+        ]);
+
+        $this->dealToOrders[127] = [127];
+        $this->orders[127] = [
+            'STATUS_ID' => 'N',
+            'PAYED' => 'N',
+            'CANCELED' => 'N',
+            'shipment_status' => 'DF',
+            'has_non_system_shipment' => true,
+        ];
+
+        $service->syncDealToOrder(127, ['STAGE_ID' => 'SHIPPING'], 'NEW', 0);
+        $this->assertSame(0, count($this->orderUpdates), 'no-op when shipment already DF');
     }
 
     private function testDealToOrderMultipleLinkedOrders(): void
@@ -616,11 +811,23 @@ final class SyncServiceTest
                         }
                     }
                 } else {
-                    $statusId = OrderState::parseStatusId($stateKey);
-                    if ($statusId === null) {
-                        return ['success' => false, 'skipped' => false, 'errors' => ['bad key']];
+                    $deliveryStatusId = OrderState::parseDeliveryStatusId($stateKey);
+                    if ($deliveryStatusId !== null) {
+                        if (empty($this->orders[$orderId]['has_non_system_shipment'])) {
+                            return [
+                                'success' => false,
+                                'skipped' => true,
+                                'errors' => ['No non-system shipment on order'],
+                            ];
+                        }
+                        $this->orders[$orderId]['shipment_status'] = $deliveryStatusId;
+                    } else {
+                        $statusId = OrderState::parseStatusId($stateKey);
+                        if ($statusId === null) {
+                            return ['success' => false, 'skipped' => false, 'errors' => ['bad key']];
+                        }
+                        $this->orders[$orderId]['STATUS_ID'] = $statusId;
                     }
-                    $this->orders[$orderId]['STATUS_ID'] = $statusId;
                 }
 
                 $this->orderUpdates[] = ['orderId' => $orderId, 'stateKey' => $stateKey];
@@ -706,6 +913,33 @@ final class SyncServiceTest
             public function getField(string $name): mixed
             {
                 return $this->fields[$name] ?? null;
+            }
+        };
+    }
+
+    private function fakeShipment(string $statusId, bool $isSystem, object $order): object
+    {
+        return new class ($statusId, $isSystem, $order) {
+            public function __construct(
+                private string $statusId,
+                private bool $isSystem,
+                private object $order
+            ) {
+            }
+
+            public function isSystem(): bool
+            {
+                return $this->isSystem;
+            }
+
+            public function getField(string $name): mixed
+            {
+                return $name === 'STATUS_ID' ? $this->statusId : null;
+            }
+
+            public function getOrder(): object
+            {
+                return $this->order;
             }
         };
     }

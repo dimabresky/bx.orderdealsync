@@ -194,10 +194,10 @@ final class Config
     /**
      * Resolve order-state key for a given deal STAGE_ID within a pipeline.
      *
-     * Deterministic when multiple keys map to the same stage:
-     * 1) Prefer system states (state:*) over statuses (status:*), ordered by SYSTEM_STATE_KEYS
-     *    (CANCELED_Y before PAYED_Y).
-     * 2) Among statuses, pick the lexicographically smallest key.
+     * Deterministic when multiple keys map to the same stage (mirrors forward priority):
+     * 1) Prefer system states (state:*), ordered by SYSTEM_STATE_KEYS (CANCELED_Y before PAYED_Y).
+     * 2) Prefer delivery statuses (delivery_status:*), lexicographically smallest.
+     * 3) Among order statuses (status:*), pick the lexicographically smallest key.
      */
     public function getOrderStateForDealStage(int $categoryId, string $dealStageId): ?string
     {
@@ -226,6 +226,16 @@ final class Config
             if (in_array($systemKey, $matches, true)) {
                 return $systemKey;
             }
+        }
+
+        $deliveryMatches = array_values(array_filter(
+            $matches,
+            static fn(string $k): bool => OrderState::isDeliveryStatusKey($k)
+        ));
+        sort($deliveryMatches, SORT_STRING);
+
+        if ($deliveryMatches !== []) {
+            return $deliveryMatches[0];
         }
 
         $statusMatches = array_values(array_filter(

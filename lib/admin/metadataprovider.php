@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Bx\OrderDealSync\Admin;
 
 /**
- * Loads Bitrix sale order statuses and CRM deal categories/stages for admin UI.
+ * Loads Bitrix sale order/delivery statuses and CRM deal categories/stages for admin UI.
  *
  * Loaders are injectable so CLI unit tests can run without a Bitrix runtime.
  * When loaders are omitted, Bitrix D7 APIs are used with legacy fallbacks.
@@ -15,6 +15,9 @@ final class MetadataProvider
     /** @var callable(): array<string, string> */
     private $orderStatusesLoader;
 
+    /** @var callable(): array<string, string> */
+    private $deliveryStatusesLoader;
+
     /** @var callable(): array<int, string> */
     private $dealCategoriesLoader;
 
@@ -22,16 +25,19 @@ final class MetadataProvider
     private $dealStagesLoader;
 
     /**
-     * @param callable(): array<string, string>|null $orderStatusesLoader STATUS_ID => name
+     * @param callable(): array<string, string>|null $orderStatusesLoader STATUS_ID => name (TYPE = 'O')
+     * @param callable(): array<string, string>|null $deliveryStatusesLoader STATUS_ID => name (TYPE = 'D')
      * @param callable(): array<int, string>|null $dealCategoriesLoader CATEGORY_ID => name
      * @param callable(int): array<string, string>|null $dealStagesLoader STAGE_ID => name
      */
     public function __construct(
         ?callable $orderStatusesLoader = null,
         ?callable $dealCategoriesLoader = null,
-        ?callable $dealStagesLoader = null
+        ?callable $dealStagesLoader = null,
+        ?callable $deliveryStatusesLoader = null
     ) {
         $this->orderStatusesLoader = $orderStatusesLoader ?? [$this, 'loadOrderStatusesFromBitrix'];
+        $this->deliveryStatusesLoader = $deliveryStatusesLoader ?? [$this, 'loadDeliveryStatusesFromBitrix'];
         $this->dealCategoriesLoader = $dealCategoriesLoader ?? [$this, 'loadDealCategoriesFromBitrix'];
         $this->dealStagesLoader = $dealStagesLoader ?? [$this, 'loadDealStagesFromBitrix'];
     }
@@ -45,6 +51,19 @@ final class MetadataProvider
     {
         /** @var array<string, string> $result */
         $result = ($this->orderStatusesLoader)();
+
+        return $result;
+    }
+
+    /**
+     * Delivery/shipment statuses (TYPE = 'D') for the current language.
+     *
+     * @return array<string, string> STATUS_ID => localized name
+     */
+    public function getDeliveryStatuses(): array
+    {
+        /** @var array<string, string> $result */
+        $result = ($this->deliveryStatusesLoader)();
 
         return $result;
     }
@@ -80,6 +99,22 @@ final class MetadataProvider
      */
     private function loadOrderStatusesFromBitrix(): array
     {
+        return $this->loadSaleStatusesByType('O');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function loadDeliveryStatusesFromBitrix(): array
+    {
+        return $this->loadSaleStatusesByType('D');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function loadSaleStatusesByType(string $type): array
+    {
         $this->includeModule('sale');
 
         $langId = defined('LANGUAGE_ID') ? (string)LANGUAGE_ID : 'ru';
@@ -92,7 +127,7 @@ final class MetadataProvider
             ) {
                 $statusRows = \Bitrix\Sale\Internals\StatusTable::getList([
                     'select' => ['ID'],
-                    'filter' => ['=TYPE' => 'O'],
+                    'filter' => ['=TYPE' => $type],
                     'order' => ['SORT' => 'ASC', 'ID' => 'ASC'],
                 ]);
 
@@ -151,7 +186,7 @@ final class MetadataProvider
                     ['ID', 'NAME', 'TYPE']
                 );
                 while ($row = $db->Fetch()) {
-                    if (($row['TYPE'] ?? '') !== 'O') {
+                    if (($row['TYPE'] ?? '') !== $type) {
                         continue;
                     }
                     $id = (string)$row['ID'];

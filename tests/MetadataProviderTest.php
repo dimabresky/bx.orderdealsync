@@ -38,12 +38,17 @@ final class MetadataProviderTest
             dealCategoriesLoader: static fn(): array => [0 => 'Общая', 1 => 'Опт'],
             dealStagesLoader: static fn(int $categoryId): array => $categoryId === 1
                 ? ['C1:NEW' => 'Новая', 'C1:WON' => 'Успех']
-                : ['NEW' => 'Новая', 'WON' => 'Успех']
+                : ['NEW' => 'Новая', 'WON' => 'Успех'],
+            deliveryStatusesLoader: static fn(): array => ['DN' => 'Ожидает', 'DF' => 'Отгружен']
         );
 
         $statuses = $provider->getOrderStatuses();
         $this->assertTrue($statuses['N'] === 'Новый', 'order status N');
         $this->assertTrue($statuses['F'] === 'Выполнен', 'order status F');
+
+        $delivery = $provider->getDeliveryStatuses();
+        $this->assertTrue($delivery['DN'] === 'Ожидает', 'delivery status DN');
+        $this->assertTrue($delivery['DF'] === 'Отгружен', 'delivery status DF');
 
         $categories = $provider->getDealCategories();
         $this->assertTrue($categories[0] === 'Общая', 'category 0');
@@ -83,10 +88,12 @@ final class MetadataProviderTest
         $provider = new MetadataProvider();
 
         $statuses = $provider->getOrderStatuses();
+        $delivery = $provider->getDeliveryStatuses();
         $categories = $provider->getDealCategories();
         $stages = $provider->getDealStages(0);
 
         $this->assertTrue(is_array($statuses), 'statuses array without Bitrix');
+        $this->assertTrue(is_array($delivery), 'delivery statuses array without Bitrix');
         $this->assertTrue(is_array($categories), 'categories array without Bitrix');
         $this->assertTrue(is_array($stages), 'stages array without Bitrix');
 

@@ -67,6 +67,45 @@ final class Handlers
     }
 
     /**
+     * sale:OnSaleShipmentEntitySaved — non-system shipment STATUS_ID changed; sync to linked deal.
+     *
+     * @param Event|object $event
+     */
+    public static function onSaleShipmentEntitySaved($event): void
+    {
+        try {
+            if (SyncGuard::isActive()) {
+                return;
+            }
+
+            $shipment = null;
+            $oldValues = [];
+
+            if (is_object($event) && method_exists($event, 'getParameter')) {
+                /** @var Event $event */
+                $entity = $event->getParameter('ENTITY');
+                if (is_object($entity)) {
+                    $shipment = $entity;
+                }
+                $values = $event->getParameter('VALUES');
+                if (is_array($values)) {
+                    $oldValues = $values;
+                }
+            } elseif (is_object($event) && method_exists($event, 'getField')) {
+                $shipment = $event;
+            }
+
+            if ($shipment === null) {
+                return;
+            }
+
+            (new SyncService())->syncShipmentToDeal($shipment, $oldValues);
+        } catch (\Throwable $e) {
+            self::logHandlerError('onSaleShipmentEntitySaved', $e);
+        }
+    }
+
+    /**
      * crm:OnBeforeCrmDealUpdate — capture previous STAGE_ID / CATEGORY_ID for change detection.
      *
      * @param array<string, mixed> $fields
