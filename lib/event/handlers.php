@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Bx\OrderDealSync\Event;
 
 use Bitrix\Main\Event;
+use Bitrix\Main\Localization\Loc;
 use Bitrix\Sale\Order;
+use Bx\OrderDealSync\Config;
 use Bx\OrderDealSync\Logger;
 use Bx\OrderDealSync\SyncGuard;
 use Bx\OrderDealSync\SyncService;
@@ -141,14 +143,52 @@ final class Handlers
     }
 
     /**
-     * main:OnBuildGlobalMenu — inject module settings into admin menu (future).
+     * main:OnBuildGlobalMenu — inject module settings under Store menu.
      *
-     * @param array<string, mixed> $globalMenu
-     * @param array<string, mixed> $moduleMenu
+     * Visible to admins / users with at least 'R' right on bx.orderdealsync.
+     *
+     * @param array<string, mixed> $aGlobalMenu
+     * @param array<string, mixed> $aModuleMenu
      */
-    public static function onBuildGlobalMenu(array &$globalMenu, array &$moduleMenu): void
+    public static function onBuildGlobalMenu(array &$aGlobalMenu, array &$aModuleMenu): void
     {
-        // Admin UI lands in a follow-up PR.
+        global $APPLICATION;
+
+        try {
+            if (!is_object($APPLICATION) || !method_exists($APPLICATION, 'GetGroupRight')) {
+                return;
+            }
+
+            $right = (string)$APPLICATION->GetGroupRight(Config::MODULE_ID);
+            if ($right < 'R') {
+                return;
+            }
+
+            Loc::loadMessages(__FILE__);
+
+            $langId = defined('LANGUAGE_ID') ? (string)LANGUAGE_ID : 'ru';
+            $text = Loc::getMessage('BX_ORDERDEALSYNC_MENU_TEXT');
+            $title = Loc::getMessage('BX_ORDERDEALSYNC_MENU_TITLE');
+
+            $aModuleMenu[] = [
+                'parent_menu' => 'global_menu_store',
+                'section' => 'bx_orderdealsync',
+                'sort' => 500,
+                'text' => is_string($text) && $text !== ''
+                    ? $text
+                    : 'Синхронизация заказов и сделок',
+                'title' => is_string($title) && $title !== ''
+                    ? $title
+                    : 'Настройки синхронизации статусов заказов и стадий сделок',
+                'url' => 'bx_orderdealsync_settings.php?lang=' . urlencode($langId),
+                'icon' => 'sale_menu_icon_orders',
+                'page_icon' => 'sale_page_icon_orders',
+                'items_id' => 'menu_bx_orderdealsync',
+                'items' => [],
+            ];
+        } catch (\Throwable $e) {
+            self::logHandlerError('onBuildGlobalMenu', $e);
+        }
     }
 
     /**
