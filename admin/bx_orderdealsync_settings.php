@@ -21,7 +21,8 @@ Loc::loadMessages(__FILE__);
 /** @var CMain $APPLICATION */
 /** @var CUser $USER */
 
-$moduleId = Config::MODULE_ID;
+// Literal module ID — Config is unavailable until Loader::includeModule() succeeds.
+$moduleId = 'bx.orderdealsync';
 $RIGHT = $APPLICATION->GetGroupRight($moduleId);
 
 if ($RIGHT < 'R') {
@@ -35,31 +36,35 @@ $modulesOk = Loader::includeModule($moduleId)
 
 $message = null;
 $duplicateWarnings = [];
+$config = null;
+$formHandler = null;
+$metadata = null;
 
-$config = new Config();
-$formHandler = new SettingsFormHandler($config);
-$metadata = new MetadataProvider();
+if ($modulesOk) {
+    $config = new Config();
+    $formHandler = new SettingsFormHandler($config);
+    $metadata = new MetadataProvider();
 
-if (
-    $modulesOk
-    && $_SERVER['REQUEST_METHOD'] === 'POST'
-    && check_bitrix_sessid()
-    && $canWrite
-    && (isset($_POST['save']) || isset($_POST['apply']))
-) {
-    $formHandler->saveGeneralSettings($_POST);
-    $duplicateWarnings = $formHandler->savePipelineConfig($_POST);
-    $message = new CAdminMessage([
-        'MESSAGE' => Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_SAVED'),
-        'TYPE' => 'OK',
-    ]);
+    if (
+        $_SERVER['REQUEST_METHOD'] === 'POST'
+        && check_bitrix_sessid()
+        && $canWrite
+        && (isset($_POST['save']) || isset($_POST['apply']))
+    ) {
+        $formHandler->saveGeneralSettings($_POST);
+        $duplicateWarnings = $formHandler->savePipelineConfig($_POST);
+        $message = new CAdminMessage([
+            'MESSAGE' => Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_SAVED'),
+            'TYPE' => 'OK',
+        ]);
+    }
 }
 
 $APPLICATION->SetTitle((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_TITLE'));
 
 require_once $_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/main/include/prolog_admin_after.php';
 
-if (!$modulesOk) {
+if (!$modulesOk || $config === null || $formHandler === null || $metadata === null) {
     CAdminMessage::ShowMessage([
         'MESSAGE' => Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_MODULE_ERROR'),
         'TYPE' => 'ERROR',

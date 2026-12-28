@@ -16,19 +16,22 @@ use Bx\OrderDealSync\Logger;
 
 /** @var CMain $APPLICATION */
 
-$moduleId = Config::MODULE_ID;
-$mid = isset($mid) ? (string)$mid : $moduleId;
+// Literal IDs — Config is unavailable until Loader::includeModule() succeeds.
+// group_rights.php expects $module_id (snake_case).
+$module_id = 'bx.orderdealsync';
+$moduleId = $module_id;
+$mid = isset($mid) ? (string)$mid : $module_id;
 
 Loc::loadMessages(__FILE__);
 
-$RIGHT = $APPLICATION->GetGroupRight($moduleId);
+$RIGHT = $APPLICATION->GetGroupRight($module_id);
 if ($RIGHT < 'R') {
     $APPLICATION->AuthForm(Loc::getMessage('BX_ORDERDEALSYNC_OPTIONS_ACCESS_DENIED'));
 }
 
 $canWrite = $RIGHT >= 'W';
 
-if (!Loader::includeModule($moduleId)) {
+if (!Loader::includeModule($module_id)) {
     return;
 }
 
@@ -136,12 +139,24 @@ $tabControl->Begin();
     <?php require $_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/main/admin/group_rights.php'; ?>
 
     <?php
-    $tabControl->Buttons([
-        'disabled' => !$canWrite,
-        'btnApply' => $canWrite,
-        'btnCancel' => false,
-        'btnSaveAndAdd' => false,
-    ]);
+    $tabControl->Buttons();
+    ?>
+    <input
+        type="submit"
+        name="Update"
+        value="<?= $h((string)(function_exists('GetMessage') ? GetMessage('MAIN_SAVE') : 'Save')) ?>"
+        title="<?= $h((string)(function_exists('GetMessage') ? GetMessage('MAIN_OPT_SAVE_TITLE') : '')) ?>"
+        class="adm-btn-save"
+        <?= $canWrite ? '' : 'disabled="disabled"' ?>
+    >
+    <input
+        type="submit"
+        name="Apply"
+        value="<?= $h((string)(function_exists('GetMessage') ? GetMessage('MAIN_OPT_APPLY') : 'Apply')) ?>"
+        title="<?= $h((string)(function_exists('GetMessage') ? GetMessage('MAIN_OPT_APPLY_TITLE') : '')) ?>"
+        <?= $canWrite ? '' : 'disabled="disabled"' ?>
+    >
+    <?php
     $tabControl->End();
     ?>
 </form>
