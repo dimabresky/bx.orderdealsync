@@ -75,19 +75,16 @@ final class SettingsFormHandlerTest
         $config = $handler->getConfig();
 
         $handler->saveGeneralSettings([
-            'enabled' => 'Y',
             'order_to_deal' => '1',
             'deal_to_order' => 'on',
             'logging' => 'true',
         ]);
 
-        $this->assertTrue($config->isEnabled(), 'enabled on');
         $this->assertTrue($config->isOrderToDealEnabled(), 'order→deal on');
         $this->assertTrue($config->isDealToOrderEnabled(), 'deal→order on');
         $this->assertTrue($config->isLoggingEnabled(), 'logging on');
 
         $handler->saveGeneralSettings([]);
-        $this->assertTrue(!$config->isEnabled(), 'enabled off when missing');
         $this->assertTrue(!$config->isOrderToDealEnabled(), 'order→deal off when missing');
         $this->assertTrue(!$config->isDealToOrderEnabled(), 'deal→order off when missing');
         $this->assertTrue(!$config->isLoggingEnabled(), 'logging off when missing');
@@ -97,15 +94,14 @@ final class SettingsFormHandlerTest
     {
         $handler = $this->makeHandler();
         $parsed = $handler->parseGeneralSettings([
-            'enabled' => 'N',
             'order_to_deal' => '0',
             'logging' => 'no',
         ]);
 
-        $this->assertTrue($parsed['enabled'] === false, 'parse enabled N');
         $this->assertTrue($parsed['order_to_deal'] === false, 'parse order_to_deal 0');
         $this->assertTrue($parsed['deal_to_order'] === false, 'parse deal_to_order missing');
         $this->assertTrue($parsed['logging'] === false, 'parse logging no');
+        $this->assertTrue(!array_key_exists('enabled', $parsed), 'global enabled key removed');
     }
 
     private function testSavePipelineConfig(): void

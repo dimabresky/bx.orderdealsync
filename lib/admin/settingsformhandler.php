@@ -25,7 +25,7 @@ final class SettingsFormHandler
     /**
      * Persist global toggles from POST (unchecked checkboxes are treated as off).
      *
-     * Expected keys: enabled, order_to_deal, deal_to_order, logging.
+     * Expected keys: order_to_deal, deal_to_order, logging.
      *
      * @param array<string, mixed> $post
      */
@@ -33,7 +33,6 @@ final class SettingsFormHandler
     {
         $parsed = $this->parseGeneralSettings($post);
 
-        $this->config->setEnabled($parsed['enabled']);
         $this->config->setOrderToDealEnabled($parsed['order_to_deal']);
         $this->config->setDealToOrderEnabled($parsed['deal_to_order']);
         $this->config->setLoggingEnabled($parsed['logging']);
@@ -42,7 +41,6 @@ final class SettingsFormHandler
     /**
      * @param array<string, mixed> $post
      * @return array{
-     *     enabled: bool,
      *     order_to_deal: bool,
      *     deal_to_order: bool,
      *     logging: bool
@@ -51,7 +49,6 @@ final class SettingsFormHandler
     public function parseGeneralSettings(array $post): array
     {
         return [
-            'enabled' => $this->isChecked($post, 'enabled'),
             'order_to_deal' => $this->isChecked($post, 'order_to_deal'),
             'deal_to_order' => $this->isChecked($post, 'deal_to_order'),
             'logging' => $this->isChecked($post, 'logging'),

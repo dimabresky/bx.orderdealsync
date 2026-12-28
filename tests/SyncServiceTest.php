@@ -247,19 +247,7 @@ final class SyncServiceTest
 
     private function testOrderToDealDisabledFlags(): void
     {
-        // Global disabled
-        $service = $this->makeService(
-            ['status:P' => 'WON'],
-            enabled: false
-        );
-        $this->deals[70] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
-        $this->orderToDeal[7] = 70;
-        $order = $this->fakeOrder(7, ['STATUS_ID' => 'P', 'PAYED' => 'N', 'CANCELED' => 'N']);
-        $service->syncOrderToDeal($order, ['STATUS_ID' => 'N']);
-        $this->assertSame(0, count($this->dealUpdates), 'global disabled skips order→deal');
-
         // Direction disabled
-        $this->resetRuntime();
         $service = $this->makeService(
             ['status:P' => 'WON'],
             orderToDeal: false
@@ -462,7 +450,6 @@ final class SyncServiceTest
             mapping: [
                 'status:P' => 'PREPAYMENT_INVOICE',
             ],
-            enabled: true,
             pipelineEnabled: true
         );
 
@@ -564,7 +551,6 @@ final class SyncServiceTest
      */
     private function makeService(
         array $mapping,
-        bool $enabled = true,
         bool $orderToDeal = true,
         bool $dealToOrder = true,
         bool $pipelineEnabled = true,
@@ -574,7 +560,6 @@ final class SyncServiceTest
 
         $config = $this->makeConfig(
             mapping: $mapping,
-            enabled: $enabled,
             orderToDeal: $orderToDeal,
             dealToOrder: $dealToOrder,
             pipelineEnabled: $pipelineEnabled,
@@ -650,7 +635,6 @@ final class SyncServiceTest
      */
     private function makeConfig(
         array $mapping,
-        bool $enabled = true,
         bool $orderToDeal = true,
         bool $dealToOrder = true,
         bool $pipelineEnabled = true,
@@ -667,7 +651,6 @@ final class SyncServiceTest
             }
         );
 
-        $config->setEnabled($enabled);
         $config->setOrderToDealEnabled($orderToDeal);
         $config->setDealToOrderEnabled($dealToOrder);
         $config->setLoggingEnabled($logging);
