@@ -1,7 +1,6 @@
 /.idea/
 /.vscode/
 *.log
-/local/logs/
 composer.lock
 /vendor/
 .phpunit.result.cache
