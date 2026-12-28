@@ -104,6 +104,7 @@ $aTabs = [
 $tabControl = new CAdminTabControl('tabControl', $aTabs);
 
 $orderStatuses = $metadata->getOrderStatuses();
+$deliveryStatuses = $metadata->getDeliveryStatuses();
 $categories = $metadata->getDealCategories();
 $systemStateLabels = [
     OrderState::KEY_PAYED_Y => (string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_STATE_PAYED_Y'),
@@ -226,9 +227,18 @@ $h = static function (string $value): string {
                                 $keyLabels[] = $systemStateLabels[$key];
                                 continue;
                             }
+                            $deliveryStatusId = OrderState::parseDeliveryStatusId($key);
+                            if ($deliveryStatusId !== null) {
+                                $keyLabels[] = (string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_DELIVERY_PREFIX')
+                                    . ' '
+                                    . ($deliveryStatuses[$deliveryStatusId] ?? $deliveryStatusId)
+                                    . ' [D:' . $deliveryStatusId . ']';
+                                continue;
+                            }
                             $statusId = OrderState::parseStatusId($key);
                             if ($statusId !== null) {
-                                $keyLabels[] = ($orderStatuses[$statusId] ?? $statusId) . ' [' . $statusId . ']';
+                                $keyLabels[] = ($orderStatuses[$statusId] ?? $statusId)
+                                    . ' [O:' . $statusId . ']';
                                 continue;
                             }
                             $keyLabels[] = $key;
@@ -256,11 +266,14 @@ $h = static function (string $value): string {
                         <td><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_COL_ORDER_STATE')) ?></td>
                         <td><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_COL_DEAL_STAGE')) ?></td>
                     </tr>
+                    <tr class="heading">
+                        <td colspan="2"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_GROUP_ORDER_STATUSES')) ?></td>
+                    </tr>
                     <?php foreach ($orderStatuses as $statusId => $statusName): ?>
                         <?php
                         $stateKey = OrderState::statusKey((string)$statusId);
                         $selected = $mapping[$stateKey] ?? '';
-                        $rowLabel = (string)$statusName . ' [' . (string)$statusId . ']';
+                        $rowLabel = (string)$statusName . ' [O:' . (string)$statusId . ']';
                         ?>
                         <tr>
                             <td><?= $h($rowLabel) ?></td>
@@ -280,6 +293,41 @@ $h = static function (string $value): string {
                             </td>
                         </tr>
                     <?php endforeach; ?>
+                    <tr class="heading">
+                        <td colspan="2"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_GROUP_DELIVERY_STATUSES')) ?></td>
+                    </tr>
+                    <?php if ($deliveryStatuses === []): ?>
+                        <tr>
+                            <td colspan="2"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_NO_DELIVERY_STATUSES')) ?></td>
+                        </tr>
+                    <?php endif; ?>
+                    <?php foreach ($deliveryStatuses as $statusId => $statusName): ?>
+                        <?php
+                        $stateKey = OrderState::deliveryStatusKey((string)$statusId);
+                        $selected = $mapping[$stateKey] ?? '';
+                        $rowLabel = (string)$statusName . ' [D:' . (string)$statusId . ']';
+                        ?>
+                        <tr>
+                            <td><?= $h($rowLabel) ?></td>
+                            <td>
+                                <select
+                                    name="pipelines[<?= (int)$categoryId ?>][mapping][<?= $h($stateKey) ?>]"
+                                    <?= $disabledAttr ?>
+                                >
+                                    <option value=""><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_STAGE_NONE')) ?></option>
+                                    <?php foreach ($stages as $stageId => $stageName): ?>
+                                        <option
+                                            value="<?= $h((string)$stageId) ?>"
+                                            <?= ((string)$stageId === (string)$selected) ? ' selected="selected"' : '' ?>
+                                        ><?= $h((string)$stageName . ' [' . (string)$stageId . ']') ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <tr class="heading">
+                        <td colspan="2"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_GROUP_SYSTEM_STATES')) ?></td>
+                    </tr>
                     <?php foreach ($systemStateLabels as $stateKey => $stateLabel): ?>
                         <?php $selected = $mapping[$stateKey] ?? ''; ?>
                         <tr>

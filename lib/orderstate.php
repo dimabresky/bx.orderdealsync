@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace Bx\OrderDealSync;
 
 /**
- * Canonical representation of order statuses and system states.
+ * Canonical representation of order statuses, delivery statuses, and system states.
  *
  * Key format:
- * - status:<CODE>  — Bitrix sale order STATUS_ID (TYPE = 'O')
- * - state:PAYED_Y  — system flag PAYED=Y ("Оплачен")
- * - state:CANCELED_Y — system flag CANCELED=Y ("Отменён")
+ * - status:<CODE>           — Bitrix sale order STATUS_ID (TYPE = 'O')
+ * - delivery_status:<CODE>  — Bitrix sale shipment STATUS_ID (TYPE = 'D')
+ * - state:PAYED_Y           — system flag PAYED=Y ("Оплачен")
+ * - state:CANCELED_Y        — system flag CANCELED=Y ("Отменён")
  *
  * System states are NOT Bitrix order statuses; they are boolean flags
  * that can be set by 1C exchange or admin UI without changing STATUS_ID.
+ * Delivery status codes can overlap with order status codes, so they use
+ * a distinct prefix to avoid collisions.
  */
 final class OrderState
 {
     public const PREFIX_STATUS = 'status:';
+    public const PREFIX_DELIVERY_STATUS = 'delivery_status:';
     public const PREFIX_STATE = 'state:';
 
     public const STATE_PAYED_Y = 'PAYED_Y';
@@ -43,11 +47,19 @@ final class OrderState
     ];
 
     /**
-     * Build a status key from a STATUS_ID code.
+     * Build a status key from a STATUS_ID code (TYPE = 'O').
      */
     public static function statusKey(string $statusId): string
     {
         return self::PREFIX_STATUS . strtoupper(trim($statusId));
+    }
+
+    /**
+     * Build a delivery/shipment status key from a STATUS_ID code (TYPE = 'D').
+     */
+    public static function deliveryStatusKey(string $statusId): string
+    {
+        return self::PREFIX_DELIVERY_STATUS . strtoupper(trim($statusId));
     }
 
     /**
@@ -59,13 +71,19 @@ final class OrderState
     }
 
     /**
-     * Whether the key is a valid order-state key (status:* or known state:*).
+     * Whether the key is a valid mappable key (status:*, delivery_status:*, or known state:*).
      */
     public static function isValidKey(string $key): bool
     {
         $key = trim($key);
         if ($key === '') {
             return false;
+        }
+
+        if (str_starts_with($key, self::PREFIX_DELIVERY_STATUS)) {
+            $code = substr($key, strlen(self::PREFIX_DELIVERY_STATUS));
+
+            return $code !== '' && (bool)preg_match('/^[A-Za-z0-9_]+$/', $code);
         }
 
         if (str_starts_with($key, self::PREFIX_STATUS)) {
@@ -84,11 +102,23 @@ final class OrderState
     }
 
     /**
-     * Whether the key refers to a Bitrix order STATUS_ID.
+     * Whether the key refers to a Bitrix order STATUS_ID (TYPE = 'O').
      */
     public static function isStatusKey(string $key): bool
     {
-        return str_starts_with(trim($key), self::PREFIX_STATUS) && self::isValidKey($key);
+        $key = trim($key);
+
+        return str_starts_with($key, self::PREFIX_STATUS)
+            && !str_starts_with($key, self::PREFIX_DELIVERY_STATUS)
+            && self::isValidKey($key);
+    }
+
+    /**
+     * Whether the key refers to a Bitrix shipment/delivery STATUS_ID (TYPE = 'D').
+     */
+    public static function isDeliveryStatusKey(string $key): bool
+    {
+        return str_starts_with(trim($key), self::PREFIX_DELIVERY_STATUS) && self::isValidKey($key);
     }
 
     /**
@@ -110,6 +140,19 @@ final class OrderState
         }
 
         return strtoupper(substr($key, strlen(self::PREFIX_STATUS)));
+    }
+
+    /**
+     * Extract STATUS_ID from a delivery_status:* key, or null.
+     */
+    public static function parseDeliveryStatusId(string $key): ?string
+    {
+        $key = trim($key);
+        if (!self::isDeliveryStatusKey($key)) {
+            return null;
+        }
+
+        return strtoupper(substr($key, strlen(self::PREFIX_DELIVERY_STATUS)));
     }
 
     /**
@@ -136,6 +179,13 @@ final class OrderState
             return null;
         }
 
+        if (str_starts_with($key, self::PREFIX_DELIVERY_STATUS)) {
+            $code = strtoupper(substr($key, strlen(self::PREFIX_DELIVERY_STATUS)));
+            $normalized = self::PREFIX_DELIVERY_STATUS . $code;
+
+            return self::isValidKey($normalized) ? $normalized : null;
+        }
+
         if (str_starts_with($key, self::PREFIX_STATUS)) {
             $code = strtoupper(substr($key, strlen(self::PREFIX_STATUS)));
             $normalized = self::PREFIX_STATUS . $code;
@@ -150,7 +200,8 @@ final class OrderState
             return self::isValidKey($normalized) ? $normalized : null;
         }
 
-        // Bare STATUS_ID code → status:<CODE>
+        // Bare STATUS_ID / system-state code → status:<CODE> or state:<CODE>
+        // (bare codes never become delivery_status:* — that prefix is required).
         if ((bool)preg_match('/^[A-Za-z0-9_]+$/', $key)) {
             $upper = strtoupper($key);
             if (isset(self::SYSTEM_STATE_LABELS[$upper])) {
@@ -216,6 +267,39 @@ final class OrderState
      */
     public static function getAvailableOrderStatuses(?string $langId = null): array
     {
+        return self::loadStatusesByType('O', self::PREFIX_STATUS, $langId);
+    }
+
+    /**
+     * Fetch available delivery/shipment statuses (TYPE = 'D') from Bitrix.
+     * Returns [delivery_status:<CODE> => name]. Empty when Bitrix ORM is unavailable.
+     *
+     * @return array<string, string>
+     */
+    public static function getAvailableDeliveryStatuses(?string $langId = null): array
+    {
+        return self::loadStatusesByType('D', self::PREFIX_DELIVERY_STATUS, $langId);
+    }
+
+    /**
+     * Combined map of all mappable keys: order statuses + delivery statuses + system states.
+     *
+     * @return array<string, string> key => label
+     */
+    public static function getAllMappableStates(?string $langId = null): array
+    {
+        return array_merge(
+            self::getAvailableOrderStatuses($langId),
+            self::getAvailableDeliveryStatuses($langId),
+            self::getSystemStates()
+        );
+    }
+
+    /**
+     * @return array<string, string> prefixedKey => name
+     */
+    private static function loadStatusesByType(string $type, string $prefix, ?string $langId): array
+    {
         self::includeSaleModule();
 
         if (
@@ -231,7 +315,7 @@ final class OrderState
         try {
             $statusRows = \Bitrix\Sale\Internals\StatusTable::getList([
                 'select' => ['ID'],
-                'filter' => ['=TYPE' => 'O'],
+                'filter' => ['=TYPE' => $type],
                 'order' => ['SORT' => 'ASC', 'ID' => 'ASC'],
             ]);
 
@@ -272,26 +356,13 @@ final class OrderState
             }
 
             foreach ($ids as $id) {
-                $result[self::statusKey($id)] = $names[$id] ?? $id;
+                $result[$prefix . strtoupper($id)] = $names[$id] ?? $id;
             }
         } catch (\Throwable) {
             return [];
         }
 
         return $result;
-    }
-
-    /**
-     * Combined map of all mappable order-state keys: statuses + system states.
-     *
-     * @return array<string, string> key => label
-     */
-    public static function getAllMappableStates(?string $langId = null): array
-    {
-        return array_merge(
-            self::getAvailableOrderStatuses($langId),
-            self::getSystemStates()
-        );
     }
 
     /**

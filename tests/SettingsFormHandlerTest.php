@@ -23,6 +23,7 @@ final class SettingsFormHandlerTest
         $this->testParseGeneralSettingsUnchecked();
         $this->testSavePipelineConfig();
         $this->testFindDuplicateStageMappings();
+        $this->testSaveDeliveryStatusMapping();
         $this->testSavePipelineReturnsDuplicateWarnings();
         $this->testInvalidPipelineKeysIgnored();
 
@@ -159,6 +160,40 @@ final class SettingsFormHandlerTest
         $this->assertTrue(count($duplicates['NEW']) === 2, 'two keys map to NEW');
         $this->assertTrue(!isset($duplicates['PREPAYMENT_INVOICE']), 'unique stages omitted');
         $this->assertTrue(!isset($duplicates['LOSE']), 'unique lose omitted');
+
+        // Delivery status + order status + system state all point at one stage.
+        $duplicates = $handler->findDuplicateStageMappings([
+            OrderState::statusKey('N') => 'SHIP',
+            OrderState::deliveryStatusKey('DF') => 'SHIP',
+            OrderState::KEY_PAYED_Y => 'SHIP',
+        ]);
+        $this->assertTrue(isset($duplicates['SHIP']), 'SHIP has cross-type duplicates');
+        $this->assertTrue(count($duplicates['SHIP']) === 3, 'three keys map to SHIP');
+    }
+
+    private function testSaveDeliveryStatusMapping(): void
+    {
+        $handler = $this->makeHandler();
+        $config = $handler->getConfig();
+
+        $handler->savePipelineConfig([
+            'pipelines' => [
+                0 => [
+                    'enabled' => 'Y',
+                    'mapping' => [
+                        'delivery_status:dn' => 'SHIPPING',
+                        'status:N' => 'NEW',
+                    ],
+                ],
+            ],
+        ]);
+
+        $map = $config->getPipelineMapping(0);
+        $this->assertTrue(
+            ($map[OrderState::deliveryStatusKey('DN')] ?? null) === 'SHIPPING',
+            'delivery status mapping saved and normalized'
+        );
+        $this->assertTrue(($map[OrderState::statusKey('N')] ?? null) === 'NEW', 'order status still saved');
     }
 
     private function testSavePipelineReturnsDuplicateWarnings(): void

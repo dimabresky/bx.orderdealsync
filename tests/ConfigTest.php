@@ -22,6 +22,7 @@ final class ConfigTest
         $this->testPipelineMappingSanitize();
         $this->testBidirectionalLookup();
         $this->testDeterministicCollision();
+        $this->testDeliveryStatusMapping();
         $this->testMultiPipelineIsolation();
         $this->testSystemStatesInMapping();
 
@@ -179,6 +180,48 @@ final class ConfigTest
             'status:D',
             $config->getOrderStateForDealStage(2, 'SAME'),
             'collision among statuses picks lexicographically smallest'
+        );
+
+        // Delivery status preferred over order status when both map to SAME.
+        $config->setPipelineMapping(2, [
+            'status:F' => 'SAME',
+            'delivery_status:DF' => 'SAME',
+        ]);
+        $this->assertSame(
+            'delivery_status:DF',
+            $config->getOrderStateForDealStage(2, 'SAME'),
+            'collision prefers delivery_status over status'
+        );
+
+        // System state still wins over delivery.
+        $config->setPipelineMapping(2, [
+            'delivery_status:DF' => 'SAME',
+            OrderState::KEY_PAYED_Y => 'SAME',
+        ]);
+        $this->assertSame(
+            OrderState::KEY_PAYED_Y,
+            $config->getOrderStateForDealStage(2, 'SAME'),
+            'collision prefers PAYED_Y over delivery_status'
+        );
+    }
+
+    private function testDeliveryStatusMapping(): void
+    {
+        $config = $this->makeConfig();
+        $config->savePipeline(0, true, [
+            'delivery_status:dn' => 'SHIPPING',
+            'status:N' => 'NEW',
+        ]);
+
+        $this->assertSame(
+            'SHIPPING',
+            $config->getDealStageForOrderState(0, 'delivery_status:DN'),
+            'forward delivery lookup'
+        );
+        $this->assertSame(
+            'delivery_status:DN',
+            $config->getOrderStateForDealStage(0, 'SHIPPING'),
+            'reverse delivery lookup'
         );
     }
 

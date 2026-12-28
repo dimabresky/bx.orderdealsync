@@ -27,6 +27,11 @@ class bx_orderdealsync extends CModule
             'method' => 'onSaleOrderSaved',
         ],
         [
+            'fromModule' => 'sale',
+            'event' => 'OnSaleShipmentEntitySaved',
+            'method' => 'onSaleShipmentEntitySaved',
+        ],
+        [
             'fromModule' => 'crm',
             'event' => 'OnBeforeCrmDealUpdate',
             'method' => 'onBeforeCrmDealUpdate',
