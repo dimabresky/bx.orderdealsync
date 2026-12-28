@@ -25,6 +25,9 @@ final class LoggerTest
         $this->testCustomLogFile();
         $this->testDefaultPathUsesDocumentRootUpload();
         $this->testTempDirFallbackWhenDocumentRootEmpty();
+        $this->testTempDirFallbackWhenDocumentRootUnset();
+        $this->testTempDirFallbackWhenDocumentRootMissing();
+        $this->testDailyFilenameRotatesWithClock();
         $this->testHtaccessCreatedOnFirstWrite();
         $this->testHtaccessNotOverwritten();
 
@@ -98,21 +101,60 @@ final class LoggerTest
         $prev = $_SERVER['DOCUMENT_ROOT'] ?? null;
         $_SERVER['DOCUMENT_ROOT'] = '';
 
-        $clock = static fn (): DateTimeImmutable => new DateTimeImmutable('2026-01-15 10:00:00');
+        $this->assertFallbackDirectory('empty DOCUMENT_ROOT falls back to sys_temp/bx.orderdealsync');
+
+        $this->restoreDocumentRoot($prev);
+    }
+
+    private function testTempDirFallbackWhenDocumentRootUnset(): void
+    {
+        $prev = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        unset($_SERVER['DOCUMENT_ROOT']);
+
+        $this->assertFallbackDirectory('unset DOCUMENT_ROOT falls back to sys_temp/bx.orderdealsync');
+
+        $this->restoreDocumentRoot($prev);
+    }
+
+    private function testTempDirFallbackWhenDocumentRootMissing(): void
+    {
+        $prev = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = sys_get_temp_dir() . '/bx.orderdealsync.missing.' . getmypid();
+
+        $this->assertFallbackDirectory('non-existent DOCUMENT_ROOT falls back to sys_temp/bx.orderdealsync');
+
+        $this->restoreDocumentRoot($prev);
+    }
+
+    private function testDailyFilenameRotatesWithClock(): void
+    {
+        $docRoot = $this->tempDir('rotate');
+        $prev = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = $docRoot;
+
+        $day = '2026-12-28';
+        $clock = static function () use (&$day): DateTimeImmutable {
+            return new DateTimeImmutable($day . ' 23:59:00');
+        };
+
         $config = $this->makeConfig();
         $config->setLoggingEnabled(true);
         $logger = new Logger($config, null, $clock);
 
-        $expectedDir = rtrim(sys_get_temp_dir(), '/\\') . '/bx.orderdealsync';
-        $expectedFile = $expectedDir . '/bx.orderdealsync-2026-01-15.log';
+        $dir = $docRoot . '/upload/bx.orderdealsync';
+        $day1 = $dir . '/bx.orderdealsync-2026-12-28.log';
+        $day2 = $dir . '/bx.orderdealsync-2026-12-29.log';
 
-        $this->assertSame($expectedDir, $logger->getLogDirectory(), 'fallback dir is sys_temp/bx.orderdealsync');
-        $this->assertSame($expectedFile, $logger->getLogFile(), 'fallback file uses daily timestamp');
+        $this->assertSame($day1, $logger->getLogFile(), 'day1 filename before midnight');
+        $logger->info('before midnight');
+        $this->assertTrue(is_file($day1), 'day1 log created');
 
-        $logger->info('temp fallback');
-        $this->assertTrue(is_file($expectedFile), 'fallback log file created');
-        $this->cleanupPaths[] = $expectedFile;
-        $this->cleanupPaths[] = $expectedDir . '/.htaccess';
+        $day = '2026-12-29';
+        $this->assertSame($day2, $logger->getLogFile(), 'day2 filename after clock advance');
+        $logger->info('after midnight');
+        $this->assertTrue(is_file($day2), 'day2 log created after midnight');
+        $this->assertTrue(str_contains((string)file_get_contents($day1), 'before midnight'), 'day1 keeps earlier entry');
+        $this->assertTrue(str_contains((string)file_get_contents($day2), 'after midnight'), 'day2 has later entry');
 
         $this->restoreDocumentRoot($prev);
     }
@@ -149,6 +191,19 @@ final class LoggerTest
         $logger->info('keep custom htaccess');
 
         $this->assertSame($custom, (string)file_get_contents($htaccess), 'existing htaccess is not overwritten');
+    }
+
+    private function assertFallbackDirectory(string $message): void
+    {
+        $clock = static fn (): DateTimeImmutable => new DateTimeImmutable('2026-01-15 10:00:00');
+        $config = $this->makeConfig();
+        $logger = new Logger($config, null, $clock);
+
+        $expectedDir = rtrim(sys_get_temp_dir(), '/\\') . '/bx.orderdealsync';
+        $expectedFile = $expectedDir . '/bx.orderdealsync-2026-01-15.log';
+
+        $this->assertSame($expectedDir, $logger->getLogDirectory(), $message);
+        $this->assertSame($expectedFile, $logger->getLogFile(), $message . ' (filename)');
     }
 
     private function makeConfig(): Config

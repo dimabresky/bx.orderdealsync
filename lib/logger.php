@@ -9,7 +9,7 @@ namespace Bx\OrderDealSync;
  *
  * Default directory: `<DOCUMENT_ROOT>/upload/bx.orderdealsync/`
  * (falls back to `<sys_temp_dir>/bx.orderdealsync/` when DOCUMENT_ROOT is unavailable).
- * Default filename: `bx.orderdealsync-YYYY-MM-DD.log`.
+ * Default filename: `bx.orderdealsync-YYYY-MM-DD.log` (resolved on each write / getLogFile).
  * Ensures a deny-all `.htaccess` exists in the log directory (created once, never overwritten).
  */
 final class Logger
@@ -25,7 +25,7 @@ final class Logger
 HTACCESS;
 
     private Config $config;
-    private string $logFile;
+    private ?string $customLogFile;
     private string $logDirectory;
 
     /** @var callable(): \DateTimeInterface */
@@ -38,11 +38,10 @@ HTACCESS;
     {
         $this->config = $config ?? new Config();
         $this->clock = $clock ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now');
-        $this->logDirectory = $this->defaultLogDirectory();
-        $this->logFile = $logFile ?? $this->defaultLogPath();
-        if ($logFile !== null) {
-            $this->logDirectory = dirname($this->logFile);
-        }
+        $this->customLogFile = $logFile;
+        $this->logDirectory = $logFile !== null
+            ? dirname($logFile)
+            : $this->defaultLogDirectory();
     }
 
     public function info(string $message, array $context = []): void
@@ -67,10 +66,11 @@ HTACCESS;
 
     /**
      * Absolute path to the current log file (useful for admin UI and tests).
+     * For the default daily path, the date is resolved from the clock at call time.
      */
     public function getLogFile(): string
     {
-        return $this->logFile;
+        return $this->customLogFile ?? $this->defaultLogPath();
     }
 
     /**
@@ -87,14 +87,16 @@ HTACCESS;
             return;
         }
 
-        $dir = dirname($this->logFile);
+        $logFile = $this->getLogFile();
+        $dir = dirname($logFile);
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
 
         $this->ensureHtaccess($dir);
 
-        $timestamp = date('Y-m-d H:i:s');
+        $now = ($this->clock)();
+        $timestamp = $now->format('Y-m-d H:i:s');
         $line = sprintf('[%s] %s: %s', $timestamp, $level, $message);
 
         if ($context !== []) {
@@ -106,7 +108,7 @@ HTACCESS;
 
         $line .= PHP_EOL;
 
-        @file_put_contents($this->logFile, $line, FILE_APPEND | LOCK_EX);
+        @file_put_contents($logFile, $line, FILE_APPEND | LOCK_EX);
     }
 
     /**
@@ -123,7 +125,13 @@ HTACCESS;
             return;
         }
 
-        @file_put_contents($htaccess, self::HTACCESS_CONTENT . "\n");
+        $fh = @fopen($htaccess, 'x');
+        if ($fh === false) {
+            return;
+        }
+
+        @fwrite($fh, self::HTACCESS_CONTENT . "\n");
+        @fclose($fh);
     }
 
     private function defaultLogPath(): string
