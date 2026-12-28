@@ -10,8 +10,8 @@ namespace Bx\OrderDealSync;
  * While a sync write is in progress, nested event handlers must no-op
  * to avoid order→deal→order (and reverse) infinite loops.
  *
- * Full sync logic that uses this guard lands in a later PR; the class is
- * provided here so handlers and services share one re-entrancy contract.
+ * Used by SyncService and Event\Handlers so order→deal cannot re-enter
+ * deal→order (and vice versa) during an in-flight sync write.
  */
 final class SyncGuard
 {

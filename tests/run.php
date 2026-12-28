@@ -13,12 +13,14 @@ require __DIR__ . '/OrderStateTest.php';
 require __DIR__ . '/ConfigTest.php';
 require __DIR__ . '/SyncGuardTest.php';
 require __DIR__ . '/LoggerTest.php';
+require __DIR__ . '/SyncServiceTest.php';
 
 $ok = true;
 $ok = (new OrderStateTest())->run() && $ok;
 $ok = (new ConfigTest())->run() && $ok;
 $ok = (new SyncGuardTest())->run() && $ok;
 $ok = (new LoggerTest())->run() && $ok;
+$ok = (new SyncServiceTest())->run() && $ok;
 
 echo $ok ? "ALL TESTS PASSED\n" : "SOME TESTS FAILED\n";
 exit($ok ? 0 : 1);
