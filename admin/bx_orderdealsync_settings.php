@@ -130,14 +130,8 @@ $h = static function (string $value): string {
 
     <?php $tabControl->BeginNextTab(); ?>
     <tr>
-        <td width="40%"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_ENABLED')) ?>:</td>
+        <td width="40%"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_ORDER_TO_DEAL')) ?>:</td>
         <td width="60%">
-            <input type="checkbox" name="enabled" value="Y"<?= $config->isEnabled() ? ' checked="checked"' : '' ?><?= $disabledAttr ?>>
-        </td>
-    </tr>
-    <tr>
-        <td><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_SETTINGS_ORDER_TO_DEAL')) ?>:</td>
-        <td>
             <input type="checkbox" name="order_to_deal" value="Y"<?= $config->isOrderToDealEnabled() ? ' checked="checked"' : '' ?><?= $disabledAttr ?>>
         </td>
     </tr>

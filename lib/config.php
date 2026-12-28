@@ -11,14 +11,14 @@ namespace Bx\OrderDealSync;
  * Storage can be swapped (e.g. to a DataManager ORM table) without changing callers
  * by injecting custom reader/writer callables.
  *
- * Global flags: enabled, deal_to_order_enabled, order_to_deal_enabled, logging_enabled.
+ * Global flags: deal_to_order_enabled, order_to_deal_enabled, logging_enabled.
  * Per deal pipeline (CATEGORY_ID): enabled + compact mapping orderStateKey => dealStageId.
+ * Sync activates per pipeline (subject to the two direction toggles); there is no global enable flag.
  */
 final class Config
 {
     public const MODULE_ID = 'bx.orderdealsync';
 
-    public const OPT_ENABLED = 'enabled';
     public const OPT_DEAL_TO_ORDER = 'deal_to_order_enabled';
     public const OPT_ORDER_TO_DEAL = 'order_to_deal_enabled';
     public const OPT_LOGGING = 'logging_enabled';
@@ -83,16 +83,6 @@ final class Config
     // -------------------------------------------------------------------------
     // Global flags
     // -------------------------------------------------------------------------
-
-    public function isEnabled(): bool
-    {
-        return $this->getBool(self::OPT_ENABLED, false);
-    }
-
-    public function setEnabled(bool $value): void
-    {
-        $this->setBool(self::OPT_ENABLED, $value);
-    }
 
     public function isDealToOrderEnabled(): bool
     {

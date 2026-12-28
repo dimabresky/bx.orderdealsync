@@ -44,8 +44,9 @@ Canonical key helpers live in `Bx\OrderDealSync\OrderState`.
 
 - Current backend: `b_option` via `Bitrix\Main\Config\Option`.
 - All access goes through `Bx\OrderDealSync\Config` so a later move to a `DataManager` ORM table needs **no business-logic changes**.
-- Global flags: `enabled`, `deal_to_order_enabled`, `order_to_deal_enabled`, `logging_enabled`.
+- Global flags: `deal_to_order_enabled`, `order_to_deal_enabled`, `logging_enabled` (no global enable checkbox).
 - Per-pipeline payload: `{ enabled, mapping: { orderStateKey: dealStageId } }`.
+- Sync activates per pipeline when that pipeline’s `enabled` flag is on, subject to the two direction toggles.
 - Config supports injectable reader/writer for unit tests without a Bitrix runtime.
 
 ### Sync safety

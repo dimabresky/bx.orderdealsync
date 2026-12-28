@@ -70,17 +70,14 @@ final class ConfigTest
     {
         $config = $this->makeConfig();
 
-        $this->assertFalse($config->isEnabled(), 'enabled default false');
         $this->assertFalse($config->isLoggingEnabled(), 'logging default false');
         $this->assertTrue($config->isDealToOrderEnabled(), 'deal→order default true');
         $this->assertTrue($config->isOrderToDealEnabled(), 'order→deal default true');
 
-        $config->setEnabled(true);
         $config->setLoggingEnabled(true);
         $config->setDealToOrderEnabled(false);
         $config->setOrderToDealEnabled(false);
 
-        $this->assertTrue($config->isEnabled(), 'enabled set');
         $this->assertTrue($config->isLoggingEnabled(), 'logging set');
         $this->assertFalse($config->isDealToOrderEnabled(), 'deal→order off');
         $this->assertFalse($config->isOrderToDealEnabled(), 'order→deal off');

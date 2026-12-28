@@ -51,7 +51,6 @@ if (
 ) {
     if ($restoreDefaults !== '') {
         // Keep rights; reset only general sync flags to defaults.
-        $config->setEnabled(false);
         $config->setOrderToDealEnabled(true);
         $config->setDealToOrderEnabled(true);
         $config->setLoggingEnabled(false);
@@ -107,14 +106,8 @@ $tabControl->Begin();
         </td>
     </tr>
     <tr>
-        <td width="40%"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_OPTIONS_ENABLED')) ?>:</td>
+        <td width="40%"><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_OPTIONS_ORDER_TO_DEAL')) ?>:</td>
         <td width="60%">
-            <input type="checkbox" name="enabled" value="Y"<?= $config->isEnabled() ? ' checked="checked"' : '' ?><?= $disabledAttr ?>>
-        </td>
-    </tr>
-    <tr>
-        <td><?= $h((string)Loc::getMessage('BX_ORDERDEALSYNC_OPTIONS_ORDER_TO_DEAL')) ?>:</td>
-        <td>
             <input type="checkbox" name="order_to_deal" value="Y"<?= $config->isOrderToDealEnabled() ? ' checked="checked"' : '' ?><?= $disabledAttr ?>>
         </td>
     </tr>

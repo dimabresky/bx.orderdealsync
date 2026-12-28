@@ -86,7 +86,7 @@ final class SyncService
             return;
         }
 
-        if (!$this->config->isEnabled() || !$this->config->isOrderToDealEnabled()) {
+        if (!$this->config->isOrderToDealEnabled()) {
             return;
         }
 
@@ -210,7 +210,7 @@ final class SyncService
             return;
         }
 
-        if (!$this->config->isEnabled() || !$this->config->isDealToOrderEnabled()) {
+        if (!$this->config->isDealToOrderEnabled()) {
             return;
         }
 

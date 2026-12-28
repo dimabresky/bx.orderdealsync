@@ -8,7 +8,6 @@ $MESS['BX_ORDERDEALSYNC_SETTINGS_TAB_GENERAL'] = 'Основные настро�
 $MESS['BX_ORDERDEALSYNC_SETTINGS_TAB_GENERAL_TITLE'] = 'Глобальные флаги синхронизации';
 $MESS['BX_ORDERDEALSYNC_SETTINGS_TAB_MAPPING'] = 'Маппинг статусов и стадий';
 $MESS['BX_ORDERDEALSYNC_SETTINGS_TAB_MAPPING_TITLE'] = 'Соответствие статусов/состояний заказов стадиям сделок по воронкам';
-$MESS['BX_ORDERDEALSYNC_SETTINGS_ENABLED'] = 'Включить синхронизацию';
 $MESS['BX_ORDERDEALSYNC_SETTINGS_ORDER_TO_DEAL'] = 'Заказ → Сделка';
 $MESS['BX_ORDERDEALSYNC_SETTINGS_DEAL_TO_ORDER'] = 'Сделка → Заказ';
 $MESS['BX_ORDERDEALSYNC_SETTINGS_LOGGING'] = 'Включить логирование';
