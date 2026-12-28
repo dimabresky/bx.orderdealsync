@@ -7,7 +7,7 @@ Rules and architectural approach for developing the Bitrix D7 module `bx.orderde
 - **Strictly on-premise (box) Bitrix24** editions: «Интернет-магазин + CRM», «Корпоративный портал», «Энтерпрайз».
 - PHP **8.1+** / **8.3**, Bitrix **D7** API.
 - Module ID: `bx.orderdealsync`, namespace: `Bx\OrderDealSync`.
-- Intended install path: `/local/modules/bx.orderdealsync/` (shared core for multi-site CRM + shop).
+- Recommended install path: `/bitrix/modules/bx.orderdealsync/` (shared `/bitrix` symlink on multi-site CRM + storefront boxes). `/local/modules/bx.orderdealsync/` is also supported.
 
 Cloud / SaaS Bitrix24 is **out of scope**.
 
@@ -17,6 +17,12 @@ Cloud / SaaS Bitrix24 is **out of scope**.
 - **Never** commit directly to `main` or `dev`.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, …) in English.
 - Before opening or updating a PR: `php -l` on all PHP files **and** automated tests must pass.
+
+## Autoload (mandatory)
+
+- **All module classes in `lib/` MUST be registered explicitly in `include.php` via `Bitrix\Main\Loader::registerAutoLoadClasses('bx.orderdealsync', [...])`.**
+- Every new class added in future PRs must be added to that map.
+- Keep `lib/` filenames lowercase (`lib/orderstate.php`, `lib/event/handlers.php`) so Linux D7 resolution stays consistent with lang files.
 
 ## Core architecture
 
@@ -65,7 +71,7 @@ bx.orderdealsync/
   lib/event/        # Event handler stubs / sync entry points (handlers.php)
   admin/            # Admin pages (wrappers installed under /bitrix/admin/)
   tests/            # CLI tests (no Bitrix runtime required for Config/OrderState)
-  include.php       # Module bootstrap
+  include.php       # Module bootstrap + explicit registerAutoLoadClasses map
   AGENTS.md         # This file
   README.md         # Human-oriented module description (RU)
 ```

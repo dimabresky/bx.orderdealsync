@@ -46,7 +46,9 @@ bx.orderdealsync/
 └── README.md
 ```
 
-Установка: `/local/modules/bx.orderdealsync/` (общий код для сайтов CRM и магазина).
+Установка (рекомендуется): `/bitrix/modules/bx.orderdealsync/`.  
+На мультисайтовых коробках, где `/bitrix` общий через симлинк между CRM и витриной, путь в `bitrix/modules` даёт один общий модуль для всех сайтов.  
+Также поддерживается `/local/modules/bx.orderdealsync/`.
 
 ## Планируемые PR
 

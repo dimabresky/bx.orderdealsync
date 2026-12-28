@@ -186,19 +186,30 @@ class bx_orderdealsync extends CModule
     }
 
     /**
-     * Admin wrapper that works when DOCUMENT_ROOT is a secondary site
-     * and /bitrix is a symlink to the shared kernel.
+     * Admin wrapper that works for both /bitrix/modules and /local/modules,
+     * including multi-site boxes where /bitrix is a shared symlink.
      */
     private function buildAdminWrapper(string $name): string
     {
-        $relative = '/local/modules/' . $this->MODULE_ID . '/admin/' . $name;
+        $adminRelative = '/' . $this->MODULE_ID . '/admin/' . $name;
 
         return <<<PHP
 <?php
-\$moduleAdmin = \$_SERVER['DOCUMENT_ROOT'] . '{$relative}';
-if (!is_file(\$moduleAdmin)) {
-    \$fallback = realpath(__DIR__ . '/../..{$relative}');
-    \$moduleAdmin = \$fallback !== false ? \$fallback : (dirname(__DIR__, 2) . '{$relative}');
+\$candidates = [
+    \$_SERVER['DOCUMENT_ROOT'] . '/local/modules{$adminRelative}',
+    \$_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules{$adminRelative}',
+    dirname(__DIR__) . '/modules{$adminRelative}',
+    dirname(__DIR__, 2) . '/local/modules{$adminRelative}',
+];
+\$moduleAdmin = null;
+foreach (\$candidates as \$candidate) {
+    if (is_file(\$candidate)) {
+        \$moduleAdmin = \$candidate;
+        break;
+    }
+}
+if (\$moduleAdmin === null) {
+    throw new RuntimeException('bx.orderdealsync admin page not found: {$name}');
 }
 require \$moduleAdmin;
 
