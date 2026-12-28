@@ -347,19 +347,23 @@ final class SyncService
 
         if (array_key_exists('CANCELED', $oldValues)
             && (string)$order->getField('CANCELED') === 'Y'
+            && (string)$oldValues['CANCELED'] !== 'Y'
         ) {
             $keys[] = OrderState::KEY_CANCELED_Y;
         }
 
         if (array_key_exists('PAYED', $oldValues)
             && (string)$order->getField('PAYED') === 'Y'
+            && (string)$oldValues['PAYED'] !== 'Y'
         ) {
             $keys[] = OrderState::KEY_PAYED_Y;
         }
 
         if (array_key_exists('STATUS_ID', $oldValues)) {
             $statusId = (string)$order->getField('STATUS_ID');
-            if ($statusId !== '') {
+            if ($statusId !== ''
+                && strtoupper((string)$oldValues['STATUS_ID']) !== strtoupper($statusId)
+            ) {
                 $keys[] = OrderState::statusKey($statusId);
             }
         }
@@ -463,10 +467,12 @@ final class SyncService
 
             try {
                 // Bypass current-user permission checks so 1C / cron / anonymous storefront saves work.
+                // CCrmDeal::Update takes $arFields by reference — array literals fatal on PHP 8.3.
                 $deal = new \CCrmDeal(false);
+                $updateFields = ['STAGE_ID' => $stageId];
                 $ok = $deal->Update(
                     $dealId,
-                    ['STAGE_ID' => $stageId],
+                    $updateFields,
                     true,
                     true,
                     [

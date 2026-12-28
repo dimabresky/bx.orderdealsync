@@ -59,6 +59,7 @@ final class SyncServiceTest
         $this->testOrderToDealPriorityCanceledOverPayedOverStatus();
         $this->testOrderToDealFallbackWhenHigherPriorityUnmapped();
         $this->testOrderToDealNoOpWhenAlreadyOnTargetStage();
+        $this->testOrderToDealNoOpWhenOldValuesUnchanged();
         $this->testOrderToDealDisabledFlags();
         $this->testOrderToDealUnboundOrder();
         $this->testOrderToDealSyncGuardBlocks();
@@ -220,6 +221,28 @@ final class SyncServiceTest
         $service->syncOrderToDeal($order, ['STATUS_ID' => 'N']);
 
         $this->assertSame(0, count($this->dealUpdates), 'no-op when deal already on target stage');
+    }
+
+    private function testOrderToDealNoOpWhenOldValuesUnchanged(): void
+    {
+        $service = $this->makeService([
+            'status:P' => 'PREPAYMENT_INVOICE',
+            'state:PAYED_Y' => 'WON',
+            'state:CANCELED_Y' => 'LOSE',
+        ]);
+
+        $this->deals[61] = ['STAGE_ID' => 'NEW', 'CATEGORY_ID' => 0];
+        $this->orderToDeal[61] = 61;
+
+        // VALUES present but old === current → not a real change
+        $order = $this->fakeOrder(61, ['STATUS_ID' => 'P', 'PAYED' => 'Y', 'CANCELED' => 'Y']);
+        $service->syncOrderToDeal($order, [
+            'STATUS_ID' => 'P',
+            'PAYED' => 'Y',
+            'CANCELED' => 'Y',
+        ]);
+
+        $this->assertSame(0, count($this->dealUpdates), 'no-op when oldValues match current fields');
     }
 
     private function testOrderToDealDisabledFlags(): void
