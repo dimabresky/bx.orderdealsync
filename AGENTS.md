@@ -80,7 +80,7 @@ bx.orderdealsync/
 ## PR sequencing
 
 1. **PR #1** — scaffold, installer, Config (`b_option`), OrderState, BindingResolver, Logger, SyncGuard, event stubs, tests, docs.
-2. **Later PRs** — bidirectional sync logic, admin UI for pipeline mappings, hardening.
+2. **PR #2+** — bidirectional sync service + event handlers; admin UI / options page for pipeline mappings; hardening.
 
 ## Documentation constraints
 

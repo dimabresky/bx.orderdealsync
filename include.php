@@ -22,5 +22,7 @@ if (class_exists(Loader::class)) {
         'Bx\\OrderDealSync\\SyncGuard' => 'lib/syncguard.php',
         'Bx\\OrderDealSync\\SyncService' => 'lib/syncservice.php',
         'Bx\\OrderDealSync\\Event\\Handlers' => 'lib/event/handlers.php',
+        'Bx\\OrderDealSync\\Admin\\MetadataProvider' => 'lib/admin/metadataprovider.php',
+        'Bx\\OrderDealSync\\Admin\\SettingsFormHandler' => 'lib/admin/settingsformhandler.php',
     ]);
 }
